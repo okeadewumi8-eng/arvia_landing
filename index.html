@@ -204,8 +204,9 @@ html.nomotion .metric,.prec.flat .metric{opacity:1}
   /* phones and tablets keep the pinned feature story: text card on top, photos sliding up underneath */
   .feat{height:calc(100vh + 2000px)}
   .feat .stick{height:100vh;height:100svh;padding:92px 0 16px;gap:18px;justify-content:flex-start}
-  .feat-h{gap:10px;width:calc(100% - 32px)}
-  .feat-h h2{font-size:clamp(26px,7.4vw,40px)}
+  .feat-h{gap:10px;width:calc(100% - 32px);text-align:left}
+  .feat-h .eyebrow{font-size:14px;letter-spacing:.3px;line-height:20px}
+  .feat-h h2{font-size:clamp(26px,7.4vw,40px);text-wrap:pretty}
   .panel{width:calc(100% - 32px);height:auto;flex:1;min-height:0;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);row-gap:10px}
   .step .txt{grid-area:1/1;padding:22px 20px 58px;gap:12px}
   .step h3{font-size:clamp(24px,6.6vw,34px)}
