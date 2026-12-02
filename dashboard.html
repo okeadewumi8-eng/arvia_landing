@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arvia dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, technical cockpit for a drone operator — implemented from the Arvia Figma frame
+   IDEA: glass instrument panels floating over a live aerial survey of the farm
+   PICTURE: the full-bleed field photo with the active plot outlined in green
+   COLOUR and TYPE: #091111 ground, glass #273234, ink #E8EEEB / #A4AFAC, crop green #82F23B, spray orange #FF6B09; Inter 400/500
+   LAYOUT: fixed 1806×1270 canvas scaled to fit; below 900px the panels stack under the map */
+:root{--m:52px;--gap:16px;--pad:16px;--cg:12px;color-scheme:dark;--bg:#091111;--ink:#e8eeeb;--mute:#a4afac;--green:#82f23b;--orange:#ff6b09;--glass:rgba(39,50,52,.7);--row:rgba(39,50,52,.8);--chip:rgba(39,50,52,.5);--solid:#303a3a;--hair:#45504f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:400 16px/normal Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+img{display:block}
+p{margin:0}
+
+.viewport{min-height:100%;overflow:hidden}
+.scaler{position:relative}
+.stage{position:absolute;left:0;top:0;width:1806px;height:1270px;background:var(--bg);overflow:clip;transform-origin:0 0}
+.fitwrap{position:absolute;left:0;top:0;width:1806px;height:1216px;transform-origin:0 0}
+.map{position:absolute;inset:0;overflow:hidden}
+.layer{position:absolute;left:0;top:0;width:1806px;height:1216px;transform-origin:960px 450px;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.layer img,.layer svg{position:absolute;inset:0;width:100%;height:100%;max-width:none}
+.plot{cursor:pointer;transition:fill .2s,stroke-width .2s}
+.plot:hover{fill-opacity:.16}
+.plot.sel{stroke-width:4}
+.plab rect{fill:rgba(15,22,23,.82)}.plab text{font:500 15px Inter,system-ui,sans-serif;fill:#e8eeeb}
+.dmark circle.p{animation:ping 2s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes ping{from{transform:scale(1);opacity:.6}to{transform:scale(2.6);opacity:0}}
+.dmark text{font:500 13px Inter,system-ui,sans-serif;fill:#e8eeeb;paint-order:stroke;stroke:rgba(9,17,17,.85);stroke-width:4px}
+.glass{transition:opacity .3s,filter .3s}
+#stage[data-focus] .glass:not(.focus){opacity:.3;filter:saturate(.5)}
+.atmo{position:absolute;left:0;right:0;top:0;height:120px;background:linear-gradient(#091112,rgba(9,17,18,0));pointer-events:none}
+
+/* shared glass */
+.glass,.chip,.tab,.row,.tile,.tool{position:relative;border-radius:10.582px;box-shadow:inset 2px 2px 1px rgba(255,255,255,.04)}
+.glass{background:var(--glass);backdrop-filter:blur(6.5px);-webkit-backdrop-filter:blur(6.5px);overflow:clip}
+.chip,.tool{background:var(--chip);backdrop-filter:blur(4.7px);-webkit-backdrop-filter:blur(4.7px)}
+.row{background:var(--row);backdrop-filter:blur(4.7px);-webkit-backdrop-filter:blur(4.7px)}
+.h{font-size:20.106px;font-weight:500;color:var(--ink)}
+
+/* top bar */
+.logo{position:absolute;left:var(--m);top:61.6px;display:flex;align-items:flex-start;gap:9.8px}
+.logo .w{margin-top:8px}
+.tabs{position:absolute;left:50%;top:var(--m);transform:translateX(-50%);display:flex;gap:var(--cg)}
+.tab{height:63.492px;padding:8px 16px;border-radius:14.109px;background:var(--chip);backdrop-filter:blur(4.7px);-webkit-backdrop-filter:blur(4.7px);font-weight:500;font-size:16px;color:var(--ink)}
+.tab[aria-current=page]{background:rgba(81,90,92,.5);backdrop-filter:blur(3.5px)}
+.tab:hover{background:rgba(60,72,74,.55)}
+.status{position:absolute;right:var(--m);top:var(--m);display:flex;gap:var(--cg)}
+.chip{height:63.492px;display:flex;align-items:center;gap:var(--cg);padding-left:var(--pad);overflow:clip}
+.chip .l,.lbl{color:var(--mute);font-size:16.226px}
+.chip .v{font-size:15.873px;font-variant-numeric:tabular-nums}
+.chip .t{display:flex;flex-direction:column;gap:2px}
+#flight{width:166px}#uplink{width:152px}
+.sq{width:63.492px;height:63.492px;padding:0;justify-content:center}
+.avatar{position:relative;width:63.492px;height:63.492px;border-radius:10.582px;background:#3a3d3f;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.online{position:absolute;right:-3px;bottom:-3px;width:14px;height:14px;border-radius:50%;background:var(--green);border:3px solid var(--bg)}
+.bell-dot{position:absolute;right:16px;top:15px;width:7px;height:7px;border-radius:50%;background:var(--orange);display:none}
+.has-alert .bell-dot{display:block}
+
+/* map tools */
+.tools{position:absolute;right:var(--m);top:147.5px;display:flex;flex-direction:row;gap:var(--cg)}
+.tool{width:63.492px;height:63.492px;display:grid;place-items:center}
+.tool:hover,.chip.sq:hover{background:rgba(60,72,74,.6)}
+.tool[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px rgba(130,242,59,.55)}
+
+/* panel slots on the canvas */
+/* grid: margin 52 · gutter 16 · columns 434 / 770 / 466 · bottom row 324 */
+#missions,#telemetry,#coverage,#drone,#control,#health{position:absolute;display:flex;flex-direction:column}
+#drone,#control,#health{bottom:var(--m);height:324px}
+#drone{left:var(--m);width:434px}
+#control{left:calc(var(--m) + 434px + var(--gap));right:calc(var(--m) + 466px + var(--gap))}
+#health{right:var(--m);width:466px}
+#telemetry{left:var(--m);width:434px;bottom:calc(var(--m) + 324px + var(--gap))}
+#missions{left:var(--m);width:434px;bottom:calc(var(--m) + 324px + var(--gap)*2 + 244px)}
+#coverage{right:var(--m);width:466px;bottom:calc(var(--m) + 324px + var(--gap))}
+
+/* lists */
+.ph{display:flex;justify-content:space-between;align-items:center;height:24px;margin:var(--pad) var(--pad) 0}
+.list{display:flex;flex-direction:column;gap:4px;padding:0 var(--pad) var(--pad)}
+#missions .list,#telemetry .list{margin-top:var(--pad)}
+.row{height:40px;display:flex;align-items:center;padding:0 var(--cg);gap:var(--cg);font-size:15.873px;width:100%;text-align:left}
+
+#missions .row:hover{background:rgba(52,64,66,.85)}
+#missions .row[aria-selected=true]{box-shadow:inset 0 0 0 1px rgba(130,242,59,.35),inset 2px 2px 1px rgba(255,255,255,.04)}
+.row .name{flex:1;white-space:nowrap}
+.row .st{color:var(--mute);font-size:14.109px;white-space:nowrap}
+.dot{width:5.291px;height:5.291px;border-radius:3.527px;flex:none;margin-left:8px;background:var(--mute)}
+.g{background:var(--green)}.o{background:var(--orange)}
+.filter{display:flex;align-items:center;gap:0;color:var(--mute);font-size:15.873px;height:24px;padding:0 2px;border-radius:6px}
+.filter img{margin-left:14px}
+.menu{position:absolute;right:var(--pad);top:44px;z-index:5;background:#1f2829;border:1px solid #3a4645;border-radius:10px;padding:4px;display:none;min-width:150px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.menu.open{display:block}
+.menu button{display:block;width:100%;text-align:left;padding:9px 12px;border-radius:7px;font-size:14.5px;color:var(--mute)}
+.menu button:hover,.menu button[aria-checked=true]{background:#2c3738;color:var(--ink)}
+.empty{color:var(--mute);font-size:14.5px;padding:12px 4px}
+#telemetry .row{gap:var(--cg)}
+#telemetry .row .k{width:158px;white-space:nowrap}
+#telemetry .row .v{flex:1;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.live{color:var(--green);font-size:15.873px;white-space:pre}
+.live::before{content:"•  "}
+
+/* coverage */
+.cov{display:flex;flex-direction:column;gap:var(--pad);padding:var(--pad)}
+.cov-h{display:flex;justify-content:space-between;align-items:center;height:24px}
+.cov-sum{position:relative;display:flex;align-items:center;gap:var(--pad)}
+.ring{width:88px;height:88px;flex:none}
+#ringArc{transition:stroke-dashoffset .8s}
+.ring-v{position:absolute;left:0;width:88px;text-align:center;font-size:22px;font-weight:500;font-variant-numeric:tabular-nums;transition:font-size .3s}
+.ring-v.full{font-size:15px;letter-spacing:-.2px}
+.cov-txt .v{font-size:26px;font-variant-numeric:tabular-nums}.cov-txt .of{font-size:15px;color:var(--mute)}
+.cov-txt .lbl{font-size:14.5px;margin-top:4px}
+#burn{height:150px;min-height:0;border-radius:12px;background:rgba(42,52,53,.6);border:1px solid rgba(83,96,92,.5);overflow:hidden;position:relative}
+#burn svg{position:absolute;inset:0;width:100%;height:100%}
+#burn text{fill:#7d8986;font:12px Inter,system-ui,sans-serif}
+.key{display:flex;gap:var(--pad);align-items:center;font-size:13.5px;color:var(--mute)}
+.key i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}
+.k-act{background:var(--green)}.k-plan{background:repeating-linear-gradient(90deg,#a4afac 0 4px,transparent 4px 7px)}
+.rem{margin-left:auto;color:var(--ink)}
+.chart{position:relative;height:201.059px;border-radius:14.109px;background:rgba(42,52,53,.6);border:1.764px solid rgba(83,96,92,.5);overflow:clip}
+.gh,.gv{position:absolute;background:#3d4947;opacity:.25}
+.gh{left:-1.76px;width:437.39px;height:.705px}.gv{top:-1.76px;width:.705px;height:176.37px}
+.cur{position:absolute;left:383.13px;top:30.33px;width:14.109px;height:14.109px;border-radius:10.582px;background:#ffa454;box-shadow:0 0 14.109px rgba(255,102,0,.75)}
+.axis{display:flex;justify-content:space-between;color:var(--mute);font-size:14.109px;margin-top:-8px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--pad)}
+.stats div{display:flex;flex-direction:column;gap:4px;white-space:nowrap}
+.stats .lbl{font-size:14.815px}.stats .v{font-size:19.048px;font-variant-numeric:tabular-nums}
+.bar{position:relative;width:100%;height:6px;border-radius:3px;background:#46524f;margin-top:var(--cg);overflow:clip}
+.bar i{position:absolute;top:0;height:100%;transition:width .8s}
+#barA{left:0;background:var(--green);border-radius:3.527px}
+#barB{background:#ef925b}
+
+/* drone status */
+.rule{height:1px;background:var(--hair);margin:0 var(--pad)}
+.ds-top{display:flex;flex:1;position:relative}
+.ds-img{position:absolute;left:-4px;top:6px;width:300px;height:190px}
+#drone3d img{position:absolute;left:4px;top:22px;width:309px;height:160px;transition:opacity .4s}
+#drone3d canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
+#drone3d.ready img{opacity:0}
+.ds-info{margin-left:auto;width:150px;padding:var(--pad) var(--pad) 0 0}
+.ds-id{font-size:26px;font-weight:500}
+.ds-state{font-size:14.462px;color:var(--green);margin-top:5px;white-space:nowrap}
+.ds-state.warn{color:var(--orange)}.ds-state.idle{color:var(--mute)}
+.ds-m{display:flex;gap:var(--cg);margin-top:var(--pad)}
+.ds-m+.ds-m{margin-top:var(--cg)}
+.ds-m img{margin-top:3.5px}
+.ds-m .lbl{font-size:14.815px}
+.ds-m .v{font-size:22px;margin-top:3px;white-space:nowrap}
+.ds-m .v.sm{font-size:15.168px;margin-top:5px}
+.ds-bot{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--cg);padding:var(--cg) var(--pad) var(--pad)}
+.ds-bot .lbl{font-size:14.462px}.ds-bot .v{font-size:17.284px;margin-top:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#drone .ph{margin-bottom:var(--pad)}
+
+/* mission control */
+.mc-head{display:flex;justify-content:space-between;padding:var(--pad) var(--pad) 0}
+.sub{color:var(--mute);font-size:15.873px;margin-top:4px}
+.mc-ctl{display:flex;gap:var(--cg)}
+.auto{width:160px;height:48px;border-radius:10.582px;background:var(--solid);display:flex;align-items:center;justify-content:space-between;padding:0 var(--cg) 0 var(--pad);color:var(--mute);font-size:15.873px}
+.sw{width:45.855px;height:24.691px;border-radius:14.109px;background:#3a4443;position:relative;transition:background .2s}
+.sw::after{content:"";position:absolute;top:1.76px;left:1.76px;width:21.164px;height:21.164px;border-radius:14.109px;background:#7d8986;transition:transform .2s,background .2s}
+.auto[aria-checked=true] .sw{background:#446b32}
+.auto[aria-checked=true] .sw::after{transform:translateX(21.17px);background:var(--green)}
+.sqb{width:48px;height:48px;border-radius:10.582px;background:var(--solid);display:grid;place-items:center}
+.sqb:hover,.auto:hover{background:#3a4545}
+.mc-body{display:flex;justify-content:space-between;align-items:flex-end;gap:var(--pad);margin-top:auto;padding:0 var(--pad) var(--pad)}
+.tiles{display:grid;grid-template-columns:repeat(3,116px);grid-auto-rows:100px;gap:var(--cg)}
+.tile{background:rgba(39,50,52,.7);backdrop-filter:blur(4.7px);-webkit-backdrop-filter:blur(4.7px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--cg);font-size:14.815px;white-space:nowrap}
+.tile:hover{background:rgba(55,67,69,.8)}
+.tile[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px rgba(130,242,59,.5),inset 2px 2px 1px rgba(255,255,255,.04)}
+.tile.danger{background:rgba(255,77,61,.13);color:#ffb3a8;box-shadow:inset 0 0 0 1px rgba(255,77,61,.38)}
+.tile.danger:hover{background:rgba(255,77,61,.22)}
+.tile.danger[aria-pressed=true]{box-shadow:inset 0 0 0 2px rgba(255,77,61,.8)}
+.route{flex:1;min-width:240px;max-width:560px;height:212px;border-radius:10.582px;overflow:clip}
+.route img{width:100%;height:100%;object-fit:cover}
+
+/* field health */
+
+.fh-body{display:flex;margin-top:auto;padding:0 var(--pad) var(--pad);gap:var(--pad)}
+.ndvi{width:290px;height:212px;border-radius:10.582px;overflow:clip;flex:none}
+.ndvi img{width:110%;height:110%;margin:-5.5% 0 0 -5%;object-fit:cover;transition:transform .5s}
+.fh-k{display:flex;flex-direction:column;justify-content:space-between;padding:4px 0}
+.fh-k>div{display:flex;gap:var(--cg);align-items:flex-start}
+.fh-k .pip{width:20px;height:20px;border-radius:50%;flex:none;margin:2px}
+.fh-k .lbl{font-size:16.226px}
+.fh-k .v{font-size:20px;margin-top:4px}
+.fh-k .v.big{font-size:24px}
+
+/* status pill (Gumloop-style tint) */
+.pill{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:999px;font-size:13px;white-space:nowrap;background:rgba(164,175,172,.12);color:var(--mute)}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.g{background:rgba(130,242,59,.12);color:#9df56a}
+.pill.o2{background:rgba(255,107,9,.14);color:#ff9a55}.pill.o{background:rgba(255,107,9,.14);color:#ff9a55}.pill.r{background:rgba(255,77,61,.16);color:#ff7a6b}
+/* map callout (Felt / Uber pinned label) */
+.callout{position:absolute;left:905px;top:236px;display:flex;align-items:center;gap:12px;padding:10px 14px 10px 12px;border-radius:12px;background:rgba(20,28,29,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(130,242,59,.28);box-shadow:0 8px 24px rgba(0,0,0,.35);text-align:left;transition:opacity .3s}
+.callout::after{content:"";position:absolute;left:-1px;bottom:-14px;width:2px;height:14px;background:rgba(130,242,59,.6)}
+.callout b{font-weight:500;font-size:15px;display:block;white-space:nowrap}
+.callout small{white-space:nowrap}
+.callout small{color:var(--mute);font-size:13px}
+.callout .pct{font-size:20px;font-variant-numeric:tabular-nums;padding-left:12px;border-left:1px solid #3a4645}
+.callout:hover{background:rgba(28,38,39,.88)}
+.map-zoomed .callout{opacity:0;pointer-events:none}
+/* notifications popover (Delphi) */
+.pop{position:absolute;right:var(--m);top:131.5px;width:392px;z-index:6;background:#151e1f;border:1px solid #2f3a39;border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.55);display:none;overflow:clip}
+.pop.open{display:block}
+.pop-h{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid #263130}
+.pop-h b{font-weight:500;font-size:16px}
+.link{color:var(--green);font-size:13.5px;padding:4px 2px}
+.ev{display:grid;grid-template-columns:22px 1fr auto;gap:10px;padding:12px 16px;border-bottom:1px solid #1f2928;font-size:14px;line-height:1.4}
+.ev:last-child{border-bottom:0}
+.ev i{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;margin-top:1px}
+.ev i.g{background:rgba(130,242,59,.16);color:var(--green)}.ev i.o{background:rgba(255,107,9,.18);color:#ff9a55}.ev i.r{background:rgba(255,77,61,.2);color:#ff7a6b}
+.ev p span{color:var(--mute)}
+.ev time{color:#7d8986;font-size:12.5px;white-space:nowrap}
+.ev.unread p::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--green);margin-right:7px;vertical-align:2px}
+.bell-dot{display:block}
+.bell-n{position:absolute;right:11px;top:11px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--orange);color:#fff;font-size:11px;font-weight:500;display:grid;place-items:center}
+.bell-n[hidden]{display:none}
+/* toast with undo (Contra) */
+.toast{position:absolute;left:50%;top:131.5px;transform:translate(-50%,-8px);display:flex;align-items:center;gap:14px;padding:10px 10px 10px 16px;border-radius:12px;background:#e8eeeb;color:#0f1716;font-size:15px;box-shadow:0 14px 40px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:7}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast .ok{width:20px;height:20px;border-radius:50%;background:#2f7d14;color:#fff;display:grid;place-items:center;font-size:12px}
+.toast button{height:34px;padding:0 14px;border-radius:8px;background:#0f1716;color:#e8eeeb;font-size:14px}
+/* dialog */
+.dlg{position:fixed;inset:0;display:none;place-items:center;background:rgba(3,7,7,.6);z-index:20;padding:16px}
+.dlg.open{display:grid}
+.dlg-box{width:min(440px,100%);background:#172022;border:1px solid #344140;border-radius:16px;padding:24px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.dlg-box h2{margin:0 0 6px;font-size:20px;font-weight:500;display:flex;align-items:center;gap:10px}
+.dlg-box h2 svg{flex:none}
+.cons{margin:16px 0 0;padding:12px 14px 12px 32px;border-radius:10px;background:rgba(255,77,61,.08);border:1px solid rgba(255,77,61,.25);color:#f0c7c1;font-size:14px;line-height:1.6}
+.dlg-box p{color:var(--mute);line-height:1.5;font-size:15px}
+.dlg-box p b{color:var(--ink);font-weight:500}
+.dlg-act{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+.btn{height:44px;padding:0 18px;border-radius:10px;background:var(--solid);font-size:15px}
+.btn.stop{background:#c4520a;color:#fff}
+.btn:hover{filter:brightness(1.15)}
+
+/* flow layout: phones, and screens too small for the scaled canvas */
+  html.flow .viewport{display:block;padding:0}
+  html.flow .scaler{width:100%!important;height:auto!important}
+  html.flow .stage{position:relative;width:auto;height:auto;transform:none!important;width:100%;border-radius:0;padding:var(--pad) var(--pad) 28px;display:flex;flex-direction:column;gap:var(--gap)}
+  html.flow .map{position:relative;inset:auto;order:2;height:min(62vw,420px);border-radius:18px}
+  html.flow .fitwrap{inset:0;width:auto;height:auto;transform:none!important}
+  html.flow .layer{width:auto;height:118%;aspect-ratio:1806/1216;left:50%;top:-6%;transform-origin:center;translate:-50% 0}
+  html.flow .atmo{display:none}
+  html.flow .logo,html.flow .tabs,html.flow .status,html.flow .tools{position:static;transform:none}
+  html.flow .logo{order:0}
+  html.flow .status{order:1;flex-wrap:wrap;gap:8px}
+  html.flow .tabs{order:1;overflow-x:auto;gap:8px}
+  html.flow .tab,html.flow .chip{height:52px}
+  html.flow .sq,html.flow .avatar,html.flow .tool{width:52px;height:52px}
+  html.flow #flight,html.flow #uplink{width:auto;padding-right:14px}
+  html.flow .tools{position:relative;left:auto;right:auto;top:auto;order:2;flex-direction:row;gap:8px;align-self:flex-end;margin:-62px 10px 0 0;z-index:2}
+  html.flow .tab{flex:none}
+  html.flow .tools .tool{width:44px;height:44px}
+  html.flow #missions,html.flow #telemetry,html.flow #coverage,html.flow #drone,html.flow #control,html.flow #health{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:auto;height:auto;order:3}
+  html.flow .mc-body,html.flow .fh-body{margin-top:var(--pad)}
+  html.flow .ds-top{min-height:200px}
+  html.flow .ds-top{height:auto;min-height:196px}
+  html.flow .ds-img{width:62%;height:190px;top:6px}
+  html.flow .ds-bot{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  html.flow .mc-head{flex-wrap:wrap;gap:12px}
+  html.flow .mc-body{flex-direction:column;align-items:stretch}
+  html.flow .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+  html.flow .route{width:100%;height:auto;aspect-ratio:331.57/211.64}
+  html.flow .fh-body{flex-direction:column}
+  html.flow .ndvi{width:100%;height:auto;aspect-ratio:275/219}
+  html.flow .fh-k{flex-direction:row;flex-wrap:wrap;gap:22px}
+  html.flow .callout{left:50%;top:auto;bottom:70px;transform:translateX(-60%) scale(.86)}
+  html.flow .pop{position:fixed;left:12px;right:12px;top:72px;width:auto}
+  html.flow .toast{position:fixed;top:auto;bottom:20px}
+  html.flow #telemetry .row .k{width:42%}
+
+@media (min-width:901px){
+  html.flow .stage{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:24px;gap:var(--gap)}
+  html.flow .logo{grid-column:1;grid-row:1;align-self:center}html.flow .status{grid-column:2;grid-row:1;justify-self:end;flex-wrap:nowrap}
+  html.flow .tabs{grid-column:1/-1;grid-row:2}html.flow .map,html.flow .tools{grid-column:1/-1}
+  html.flow .stage{align-items:start}
+  html.flow .mc-body{flex-direction:row;align-items:flex-end}html.flow .route{flex:1;width:auto;height:212px;aspect-ratio:auto}
+  html.flow .fh-body{flex-direction:row}html.flow .ndvi{width:58%;height:212px;aspect-ratio:auto}html.flow .fh-k{flex-direction:column;flex-wrap:nowrap;gap:0}
+  html.flow .ds-top{min-height:220px}
+  html.flow .plab text{font-size:24px}html.flow .plab rect{transform-box:fill-box;transform-origin:center;transform:scale(1.5)}
+  html.flow .dmark text{font-size:22px}
+  html.flow .tools{justify-self:end}
+  html.flow .map{height:min(46vw,560px)}
+  html.flow #missions{order:3}html.flow #telemetry{order:4}html.flow #coverage{order:5}html.flow #health{order:6}html.flow #drone{order:7}html.flow #control{order:8}
+}
+@media (max-width:480px){.row .spark{display:none}.stats{gap:var(--cg)}.chart{height:170px}}
+/* square corners on every container; round status dots, pills, the ring and the toggle stay round */
+.glass,.chip,.tab,.row,.tile,.tool,.sqb,.auto,.avatar,.route,.ndvi,#burn,.chart,.callout,.pop,.menu,.menu button,.dlg-box,.btn,.toast,.toast button,.cons,html.flow .map{border-radius:0!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="viewport">
+<div class="scaler" id="scaler">
+<main class="stage" id="stage">
+  <div class="map" id="map"><div class="fitwrap" id="fitwrap"><div class="layer" id="layer"><img id="fields" src="assets/fields.webp" width="1806" height="1216" alt="Aerial view of the farm, with each mission field outlined in its status colour"><svg id="ov" viewBox="0 0 1806 1216" aria-label="Fields and drones"></svg></div></div>
+    <button class="callout" id="callout" aria-label="Focus on Field 019"><div><b>Field 019 – Maize</b><small id="coAction">AP-214 · Spraying</small></div><span class="pct" id="coPct">68%</span></button></div>
+  <div class="atmo"></div>
+
+  <div class="logo" aria-label="Arvia"><img src="assets/logo-mark.svg" width="44.26" height="44.26" alt=""><img class="w" src="assets/logo-word.svg" width="82.51" height="28.57" alt=""></div>
+
+  <nav class="tabs" aria-label="Sections">
+    <button class="tab" aria-current="page">Overview</button>
+    <button class="tab">Fields</button>
+    <button class="tab">Drones</button>
+    <button class="tab">Missions</button>
+  </nav>
+
+  <div class="status">
+    <div class="chip" id="flight"><img src="assets/clock.svg" width="28.22" height="28.22" alt=""><div class="t"><p class="l">Flight Time</p><p class="v" id="flightTime">00:25:01</p></div></div>
+    <div class="chip" id="uplink"><img src="assets/wifi.svg" width="28.22" height="28.22" alt=""><div class="t"><p class="l">Uplink</p><p class="v" id="uplinkV">2.2 Gbps</p></div></div>
+    <button class="chip sq" id="bell" aria-label="Notifications" aria-haspopup="dialog" aria-expanded="false"><img src="assets/bell.svg" width="28.22" height="28.22" alt=""><span class="bell-n" id="bellN">2</span></button>
+    <button class="chip sq" aria-label="Settings"><img src="assets/gear.svg" width="28.22" height="28.22" alt=""></button>
+    <div class="avatar" title="Operator · online"><img src="assets/avatar-hd.jpg" width="63.49" height="63.49" alt="Operator"><span class="online" aria-label="Online"></span></div>
+  </div>
+
+  <div class="pop" id="pop" role="dialog" aria-label="Notifications"><div class="pop-h"><b>Notifications</b><button class="link" id="markRead">Mark all as read</button></div><div id="evList"></div></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"><span class="ok">✓</span><span id="toastMsg"></span><button id="undo">Undo</button></div>
+  <div class="tools" role="toolbar" aria-label="Map tools">
+    <button class="tool" id="zin" aria-label="Zoom in"><img src="assets/plus.svg" width="28.22" height="28.22" alt=""></button>
+    <button class="tool" id="zout" aria-label="Zoom out"><img src="assets/minus.svg" width="28.22" height="28.22" alt=""></button>
+    <button class="tool" id="zreset" aria-label="Reset map view"><img src="assets/target.svg" width="28.22" height="28.22" alt=""></button>
+    <button class="tool" id="zfield" aria-label="Focus on active field" aria-pressed="false"><img src="assets/route.svg" width="28.22" height="28.22" alt=""></button>
+  </div>
+
+  <section class="glass" id="missions" aria-labelledby="mT">
+    <div class="ph"><h2 class="h" id="mT" style="margin:0">Active Missions</h2>
+      <button class="filter" id="filterBtn" aria-haspopup="menu" aria-expanded="false"><span id="filterLbl">Filter</span><img src="assets/chevron.svg" width="17.64" height="17.64" alt=""></button></div>
+    <div class="menu" id="menu" role="menu"></div>
+    <div class="list" id="missionList" role="listbox" aria-label="Missions"></div>
+  </section>
+
+  <section class="glass" id="telemetry" aria-labelledby="tT">
+    <div class="ph"><h2 class="h" id="tT" style="margin:0">Live Telemetry</h2><span class="live">Live</span></div>
+    <div class="list" id="telList"></div>
+  </section>
+
+  <section class="glass" id="coverage" aria-labelledby="cT">
+    <div class="cov">
+      <div class="cov-h"><h2 class="h" id="cT" style="margin:0">Coverage Progress</h2><span class="pill g" id="planPill">On plan</span></div>
+      <div class="cov-sum">
+        <svg class="ring" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="38" stroke="#334140" stroke-width="8" fill="none"/><circle id="ringArc" cx="44" cy="44" r="38" stroke="#82f23b" stroke-width="8" fill="none" stroke-linecap="round" transform="rotate(-90 44 44)" stroke-dasharray="238.76" stroke-dashoffset="76"/></svg>
+        <span class="ring-v" id="covPct">68%</span>
+        <div class="cov-txt"><p class="v"><span id="sprayed">43.6</span> <span class="of">of <span id="area">64.2</span> ha sprayed</span></p><p class="lbl" id="eta">Done in about 12 min · 15:41</p></div>
+      </div>
+      <div class="fig" id="burn" role="img" aria-label="Coverage over time compared with the spray plan"></div>
+      <div class="key"><span><i class="k-act"></i>Sprayed</span><span><i class="k-plan"></i>Plan</span><span id="remain" class="rem">20.6 ha left</span></div>
+    </div>
+  </section>
+
+  <section class="glass" id="drone" aria-labelledby="dT">
+    <div class="ph"><h2 class="h" id="dT" style="margin:0">Drone Status</h2></div>
+    <div class="rule"></div>
+    <div class="ds-top">
+      <div class="ds-img" id="drone3d" role="img" aria-label="Agricultural spraying drone, hovering with propellers spinning"><img src="assets/drone.png" width="309" height="160" alt="" id="droneFallback"></div>
+      <div class="ds-info">
+        <p class="ds-id" id="dsId">AP-214</p>
+        <p class="ds-state" id="dsState">• In Operation</p>
+        <div class="ds-m"><img src="assets/battery.svg" width="24.69" height="24.69" alt=""><div><p class="lbl">Battery</p><p class="v" id="dsBat">87%</p></div></div>
+        <div class="ds-m"><img src="assets/tank.svg" width="24.69" height="24.69" alt=""><div><p class="lbl">Tank Level</p><p class="v sm" id="dsTank">24.6 L / 30 L</p></div></div>
+      </div>
+    </div>
+    <div class="rule"></div>
+    <div class="ds-bot">
+      <div><p class="lbl">Pass</p><p class="v" id="dsPass">15 / 22</p></div>
+      <div><p class="lbl">GNSS</p><p class="v" id="dsGnss">18 sats</p></div>
+      <div><p class="lbl">Temp</p><p class="v" id="dsTemp">34.2 °C</p></div>
+      <div><p class="lbl">Status</p><p class="v" id="dsStatus">Spraying</p></div>
+    </div>
+  </section>
+
+  <section class="glass" id="control" aria-labelledby="ccT">
+    <div class="mc-head">
+      <div><h2 class="h" id="ccT" style="margin:0">Mission Control</h2><p class="sub" id="mcSub">Field 019 – Maize Spraying</p></div>
+      <div class="mc-ctl">
+        <button class="auto" id="auto" role="switch" aria-checked="true">Autopilot<span class="sw"></span></button>
+        <button class="sqb" aria-label="Open mission details"><img src="assets/arrow.svg" width="21.16" height="21.16" alt=""></button>
+      </div>
+    </div>
+    <div class="mc-body">
+      <div class="tiles" id="tiles">
+        <button class="tile" data-act="Planning"><img src="assets/target.svg" width="28.22" height="28.22" alt="">Plan Mission</button>
+        <button class="tile" data-act="Spraying"><img src="assets/spray.svg" width="28.22" height="28.22" alt="">Spray</button>
+        <button class="tile" data-act="Monitoring"><img src="assets/monitor.svg" width="28.22" height="28.22" alt="">Monitor</button>
+        <button class="tile" data-act="Returning"><img src="assets/home.svg" width="28.22" height="28.22" alt="">Return Home</button>
+        <button class="tile" data-act="Paused" id="pauseBtn"><img src="assets/pause.svg" width="28.22" height="28.22" alt=""><span>Pause</span></button>
+        <button class="tile danger" data-act="Emergency"><img src="assets/warning-red.svg" width="28.22" height="28.22" alt="">Emergency</button>
+      </div>
+      <div class="route"><img src="assets/route-map.png" width="332" height="212" alt="Spray route over the field, start and end points in orange"></div>
+    </div>
+  </section>
+
+  <section class="glass" id="health" aria-labelledby="hT">
+    <div class="mc-head"><div><h2 class="h" id="hT" style="margin:0">Field Health</h2><p class="sub" id="fhSub">Field 019 – Maize</p></div>
+      <button class="sqb" aria-label="Open field health"><img src="assets/arrow-light.svg" width="21.16" height="21.16" alt=""></button></div>
+    <div class="fh-body">
+      <div class="ndvi"><img id="ndviImg" src="assets/ndvi.png" width="276" height="219" alt="NDVI heatmap: healthy green edges, a stressed red band through the middle"></div>
+      <div class="fh-k">
+        <div><img src="assets/leaf.svg" width="24.69" height="24.69" alt=""><div><p class="lbl">NDVI</p><p class="v big" id="fhNdvi">0.78</p></div></div>
+        <div><span class="pip g" id="fhPip"></span><div><p class="lbl">Health</p><p class="v" id="fhHealth">Good</p></div></div>
+        <div><span class="pip o"></span><div><p class="lbl">Stress</p><p class="v" id="fhStress">12%</p></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+</div>
+</div>
+
+<div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+  <div class="dlg-box">
+    <h2 id="dlgT"><svg width="22" height="22" viewBox="0 0 28.22 28.22" fill="none" aria-hidden="true"><path d="M14.1094 9.40625V16.4609M14.1094 19.9883H14.1211M14.1094 3.52734L25.8672 24.6914H2.35156L14.1094 3.52734Z" stroke="#ff7a6b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Emergency stop <span id="dlgDrone">AP-214</span>?</span></h2>
+    <p>You're about to stop the drone on <b id="dlgField">Field 019</b>. This can't be undone from here.</p>
+    <ul class="cons"><li>Spraying and all motors stop</li><li>The drone lands where it is</li><li>The mission ends at <span id="dlgCov">68%</span> coverage; plan a new one to finish</li></ul>
+    <div class="dlg-act"><button class="btn" id="dlgNo">Keep flying</button><button class="btn stop" id="dlgYes">Stop and land</button></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const FLY={Spraying:1,Monitoring:1,'En Route':1,Returning:1};
+const missions=[
+  {id:'019',crop:'Maize',status:'Spraying',drone:'AP-214',bat:87,tank:24.6,temp:34.2,t:1501,ndvi:.78,health:'Good',stress:12,img:'scale(1)',
+   poly:[[678,497],[890,310],[1242,422],[1105,585],[800,585]],lanes:[[790,560,1090,560],[1110,525,760,525],[745,490,1140,490],[1170,455,760,455],[800,420,1190,420],[1060,385,880,385]],pos:[1000,490],ti:2},
+  {id:'017',crop:'Rice',status:'En Route',drone:'AP-209',bat:72,tank:30,temp:33.1,t:312,ndvi:.64,health:'Fair',stress:24,img:'scale(1.35) translate(-8%,6%)',
+   poly:[[757,214],[935,112],[1125,190],[985,282]],pos:[620,560]},
+  {id:'014',crop:'Cassava',status:'Monitoring',drone:'AP-221',bat:64,tank:0,temp:35.0,t:2210,ndvi:.71,health:'Good',stress:17,img:'scale(1.5) translate(10%,-6%)',
+   poly:[[158,300],[330,232],[560,282],[450,385]],pos:[360,300]},
+  {id:'011',crop:'Soybean',status:'Queued',drone:'AP-203',bat:100,tank:30,temp:31.6,t:0,ndvi:.82,health:'Good',stress:8,img:'scale(1.3) translate(6%,8%)',
+   poly:[[1003,300],[1175,205],[1690,390],[1640,455],[1250,345]],pos:[640,640]}
+];
+let sel=0,filter='All',zoom=1,focus=false,autopilot=true,coverage=68;
+const AREA=64.2;
+const dotClass=s=>FLY[s]&&s!=='En Route'&&s!=='Returning'?'g':(s==='Queued'||s==='Planning'?'':'o');
+
+function renderMenu(){
+  const n=f=>f==='All'?missions.length:missions.filter(m=>m.status===f).length;
+  $('menu').innerHTML=['All','Spraying','En Route','Monitoring','Queued'].map(f=>`<button role="menuitemradio" aria-checked="${f===filter}" data-f="${f}">${f==='All'?'All missions':f} <span style="float:right;opacity:.6">${n(f)}</span></button>`).join('');
+}
+const pillClass=s=>s==='Emergency stop'?'r':dotClass(s);
+// notifications
+const events=[
+  {k:'g',html:'<b>AP-214</b> <span>started spraying</span> Field 019',t:Date.now()-6*60e3,unread:true},
+  {k:'o',html:'<b>AP-209</b> <span>is en route to</span> Field 017',t:Date.now()-14*60e3,unread:true},
+  {k:'g',html:'<b>AP-221</b> <span>finished a monitoring pass on</span> Field 014',t:Date.now()-52*60e3,unread:false}
+];
+const ago=t=>{const m=Math.round((Date.now()-t)/60e3);return m<1?'Just now':m<60?m+' min ago':Math.round(m/60)+' h ago'};
+function renderEvents(){
+  $('evList').innerHTML=events.map(e=>`<div class="ev${e.unread?' unread':''}"><i class="${e.k}">${e.k==='r'?'!':e.k==='o'?'•':'✓'}</i><p>${e.html}</p><time>${ago(e.t)}</time></div>`).join('');
+  const n=events.filter(e=>e.unread).length;$('bellN').textContent=n;$('bellN').hidden=!n;
+  $('bell').setAttribute('aria-label',n?`Notifications, ${n} unread`:'Notifications');
+}
+function pushEvent(k,html){events.unshift({k,html,t:Date.now(),unread:true});if(events.length>8)events.pop();renderEvents()}
+const VERB={Spraying:'started spraying',Monitoring:'started monitoring',Planning:'is waiting for a new plan on',Returning:'is returning home from',Paused:'paused on','Emergency stop':'made an emergency stop on'};
+let toastT,undoFn;
+function toast(msg,undo){
+  $('toastMsg').textContent=msg;undoFn=undo;$('undo').hidden=!undo;
+  $('toast').classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('show'),5000);
+}
+function renderMissions(){
+  const rows=missions.map((m,i)=>({m,i})).filter(({m})=>filter==='All'||m.status===filter);
+  $('missionList').innerHTML=rows.length?rows.map(({m,i})=>`<button class="row" role="option" aria-selected="${i===sel}" data-i="${i}"><img src="assets/drone-icon.svg" width="21.59" height="21.59" alt=""><span class="name">Field ${m.id} – ${m.crop}</span><span class="pill ${pillClass(m.status)}">${m.status}</span></button>`).join(''):`<p class="empty">No ${filter.toLowerCase()} missions right now.</p>`;
+  $('filterLbl').textContent=filter==='All'?'Filter':filter;
+}
+const tel={sel:-1,h:[[],[],[],[]]};
+function spark(vals,max){
+  const W=84.66,H=24.69,n=24,b=W/n;
+  if(!vals.length)return '';
+  return `<svg class="spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${vals.map((v,i)=>{const h=Math.max(1.5,v/max*(H-2));return `<rect x="${(n-vals.length+i)*b+.6}" y="${(H-h).toFixed(1)}" width="${(b-1.2).toFixed(2)}" height="${h.toFixed(1)}" rx="1" fill="#D66B25" fill-opacity="${i===vals.length-1?1:.75}"/>`}).join('')}</svg>`;
+}
+function telemetry(){
+  const m=missions[sel],s=m.status,j=a=>(Math.random()-.5)*a;
+  if(tel.sel!==sel){tel.sel=sel;tel.h=[[],[],[],[]]}
+  const speed={Spraying:42.8,Monitoring:35.6,'En Route':55.2,Returning:50.4}[s]||0;
+  const alt=FLY[s]||s==='Paused'?30.4:0;
+  const T=[['speed','Airspeed',speed?(speed+j(1.2)).toFixed(1)+' km/h':'0.0 km/h'],
+    ['drop','Spray Rate',s==='Spraying'?(12.6+j(.4)).toFixed(1)+' L/min':'0.0 L/min'],
+    ['alt','Altitude (AGL)',alt?(alt+j(.6)).toFixed(1)+' m':'0.0 m'],
+    ['wind','Wind Speed',(3.2+j(.5)).toFixed(1)+' m/s']];
+  const MAX=[60,16,40,8];
+  T.forEach((r,i)=>{const h=tel.h[i],v=parseFloat(r[2]);if(!h.length)for(let k=0;k<23;k++)h.push(Math.max(0,v?v*(1+(Math.random()-.5)*.18):0));h.push(v);if(h.length>24)h.shift()});
+  $('telList').innerHTML=T.map(([ic,k,v],i)=>`<div class="row"><img src="assets/${ic}.svg" width="21.16" height="21.16" alt=""><span class="k">${k}</span><span class="v">${v}</span>${spark(tel.h[i],MAX[i])}</div>`).join('');
+  $('dsGnss').textContent=(FLY[s]||s==='Paused'?17+Math.round(Math.random()*2):12)+' sats';
+}
+function renderDrone(){
+  const m=missions[sel],s=m.status;
+  $('dsId').textContent=m.drone;
+  const st=$('dsState');
+  const label=FLY[s]?'In Operation':s==='Paused'?'Paused':s==='Emergency stop'?'Emergency stop':'Standby';
+  st.textContent='• '+label;st.className='ds-state'+(label==='In Operation'?'':label==='Standby'?' idle':' warn');
+  $('dsBat').textContent=Math.round(m.bat)+'%';
+  $('dsTank').textContent=m.tank.toFixed(1)+' L / 30 L';
+  $('dsTemp').textContent=m.temp.toFixed(1)+' °C';
+  $('dsStatus').textContent=s;
+  $('dsPass').textContent=sel===0?`${Math.min(22,Math.ceil(Math.min(coverage,100)/100*22))} / 22`:s==='Spraying'?'3 / 18':'—';
+  $('fhSub').textContent=`Field ${m.id} – ${m.crop}`;$('fhNdvi').textContent=m.ndvi.toFixed(2);$('fhHealth').textContent=m.health;$('fhStress').textContent=m.stress+'%';
+  $('fhPip').className='pip '+(m.health==='Good'?'g':'o');$('ndviImg').style.transform=m.img;
+  drawPlots();
+  $('mcSub').textContent=`Field ${m.id} – ${m.crop} ${s}`;
+  const f=n=>String(Math.floor(n)).padStart(2,'0');
+  $('flightTime').textContent=`${f(m.t/3600)}:${f(m.t%3600/60)}:${f(m.t%60)}`;
+  for(const b of document.querySelectorAll('.tile')){
+    const a=b.dataset.act;
+    b.setAttribute('aria-pressed',a===s||(a==='Emergency'&&s==='Emergency stop')||(a==='Paused'&&s==='Paused'));
+  }
+  $('pauseBtn').querySelector('span').textContent=s==='Paused'?'Resume':'Pause';
+}
+// coverage burn-up: actual sprayed % per minute vs the planned straight line to 100%
+const PLAN_MIN=36,RATE=2.7; // plan finishes in 36 min; drone sprays ~2.7%/min
+const hist=[];{let c=0;for(let m=0;m<=25;m++){hist.push([m,Math.min(68,c)]);c+=m<3?1.4:m<12?3.1:2.6+((m*7)%5-2)*.25}hist[hist.length-1][1]=68}
+let missionMin=25.02;
+function drawBurn(){
+  const box=$('burn');const W=box.clientWidth,H=box.clientHeight;if(!W)return;
+  const pl=8,pr=8,pt=12,pb=22,T=Math.max(PLAN_MIN,missionMin+ (100-coverage)/RATE)+2;
+  const x=m=>pl+(W-pl-pr)*m/T,y=v=>pt+(H-pt-pb)*(1-v/100);
+  const pts=hist.concat([[missionMin,Math.min(coverage,100)]]);
+  const line=pts.map(([m,v],i)=>(i?'L':'M')+x(m).toFixed(1)+' '+y(v).toFixed(1)).join('');
+  const area=line+`L${x(missionMin).toFixed(1)} ${y(0)}L${x(0)} ${y(0)}Z`;
+  const eta=missionMin+(100-coverage)/RATE;
+  const grid=[25,50,75].map(v=>`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="#3d4947" stroke-opacity=".5"/><text x="${pl+2}" y="${y(v)-4}">${v}%</text>`).join('');
+  const cx=x(missionMin),cy=y(Math.min(coverage,100));
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="bf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#82f23b" stop-opacity=".28"/><stop offset="1" stop-color="#82f23b" stop-opacity="0"/></linearGradient></defs>${grid}
+  <line x1="${x(0)}" y1="${y(0)}" x2="${x(PLAN_MIN)}" y2="${y(100)}" stroke="#a4afac" stroke-width="1.5" stroke-dasharray="4 3"/>
+  ${coverage<100?`<line x1="${cx}" y1="${cy}" x2="${x(eta)}" y2="${y(100)}" stroke="#82f23b" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="2 3"/>`:''}
+  <path d="${area}" fill="url(#bf)"/><path d="${line}" fill="none" stroke="#82f23b" stroke-width="2.2" stroke-linejoin="round"/>
+  <line x1="${cx}" x2="${cx}" y1="${pt}" y2="${y(0)}" stroke="#e8eeeb" stroke-opacity=".25"/>
+  <circle cx="${cx}" cy="${cy}" r="5" fill="#82f23b" stroke="#091111" stroke-width="2"/>
+  <text x="${pl}" y="${H-6}">Start</text><text x="${cx}" y="${H-6}" text-anchor="middle" fill="#e8eeeb">Now</text>${W>360?`<text x="${W-pr}" y="${H-6}" text-anchor="end">${coverage<100?'Est. finish':'Done'}</text>`:''}</svg>`;
+}
+const burnRO=new ResizeObserver(drawBurn);burnRO.observe($('burn'));
+function renderCoverage(){
+  const c=Math.min(coverage,100),m=missions[0];
+  $('covPct').textContent=Math.round(c)+'%';$('covPct').classList.toggle('full',Math.round(c)>=100);
+  $('sprayed').textContent=(AREA*c/100).toFixed(1);
+  $('area').textContent=AREA.toFixed(1);
+  $('remain').textContent=c>=100?'Field complete':(AREA*(100-c)/100).toFixed(1)+' ha left';
+  $('ringArc').setAttribute('stroke-dashoffset',(238.76*(1-c/100)).toFixed(1));
+  const left=(100-c)/RATE,fin=new Date(Date.now()+left*60e3);
+  const hh=String(fin.getHours()).padStart(2,'0')+':'+String(fin.getMinutes()).padStart(2,'0');
+  const flying=m.status==='Spraying';
+  $('eta').textContent=c>=100?'Field 019 is fully sprayed':flying?`Done in about ${Math.max(1,Math.round(left))} min · ${hh}`:`On hold while ${m.drone} is ${m.status.toLowerCase()}`;
+  const lag=missionMin-c/100*PLAN_MIN,pill=$('planPill');
+  pill.textContent=c>=100?'Complete':Math.abs(lag)<1?'On plan':lag>0?`${Math.round(lag)} min behind`:`${Math.round(-lag)} min ahead`;
+  pill.className='pill '+(c>=100||lag<1?'g':'o2');
+  if($('coPct'))$('coPct').textContent=Math.round(c)+'%';
+  drawBurn();
+}
+function setStatus(s,quiet){
+  const m=missions[sel],before=m.status;
+  if(s===before&&s!=='Paused')return;
+  if(s==='Paused'&&before==='Paused'){s=m.prev||'Spraying'}
+  else if(s==='Paused'){m.prev=before}
+  m.status=s;renderMenu();renderMissions();renderDrone();telemetry();renderCallout();
+  if(quiet)return;
+  const k=s==='Emergency stop'?'r':(s==='Paused'||s==='Returning')?'o':'g';
+  pushEvent(k,`<b>${m.drone}</b> <span>${VERB[s]||'is now '+s.toLowerCase()+' on'}</span> Field ${m.id}`);
+  if(s==='Emergency stop')toast(`${m.drone} stopped and is landing`);
+  else{const i=sel;toast(`${m.drone} · ${s}`,()=>{const keep=sel;sel=i;missions[i].status=before;sel=keep;renderMenu();renderMissions();renderDrone();telemetry();renderCallout();toast(`${m.drone} back to ${before}`)})}
+}
+function renderCallout(){
+  const m=missions[0];
+  $('coAction').textContent=`${m.drone} · ${m.status}`;$('coPct').textContent=Math.round(Math.min(coverage,100))+'%';
+}
+// map overlay: every mission field outlined in its status colour, drones moving live
+const BASE=[640,650];
+const col=s=>({g:'#82f23b',o:'#ff8a3d',r:'#ff4d3d'}[pillClass(s)]||'#a4afac');
+function drawPlots(){
+  const ov=$('ov');
+  const plots=missions.map((m,i)=>{
+    const c=col(m.status),pts=m.poly.map(p=>p.join(',')).join(' ');
+    const cx=m.poly.reduce((a,p)=>a+p[0],0)/m.poly.length,cy=m.poly.reduce((a,p)=>a+p[1],0)/m.poly.length;
+    const baked=i===0;
+    return `<polygon class="plot${i===sel?' sel':''}" data-i="${i}" points="${pts}" fill="${c}" fill-opacity="${i===sel?.12:.04}" stroke="${c}" stroke-opacity="${baked?0:.9}" stroke-width="${i===sel?4:2.5}" ${m.status==='Queued'||m.status==='En Route'?'stroke-dasharray="10 7"':''} stroke-linejoin="round"><title>Field ${m.id} – ${m.crop}: ${m.status}</title></polygon>`+
+      (baked?'':`<g class="plab" pointer-events="none"><rect x="${cx-48}" y="${cy-15}" width="96" height="30" rx="8"/><text x="${cx}" y="${cy+5}" text-anchor="middle">Field ${m.id}</text></g>`);
+  }).join('');
+  ov.innerHTML=plots+'<g id="drones"></g>';
+  drawDrones();
+}
+function drawDrones(){
+  const g=$('drones');if(!g)return;
+  g.innerHTML=missions.map((m,i)=>{const [x,y]=m.pos,c=col(m.status),moving=FLY[m.status];
+    return `<g class="dmark" pointer-events="none">${moving?`<circle class="p" cx="${x}" cy="${y}" r="9" fill="${c}"/>`:''}<circle cx="${x}" cy="${y}" r="${i===sel?10:8}" fill="#e8eeeb" stroke="${c}" stroke-width="4"/><text x="${x+16}" y="${y+5}">${m.drone}</text></g>`}).join('');
+}
+function centroid(p){return [p.reduce((a,q)=>a+q[0],0)/p.length,p.reduce((a,q)=>a+q[1],0)/p.length]}
+function step(m,to,v){const dx=to[0]-m.pos[0],dy=to[1]-m.pos[1],d=Math.hypot(dx,dy);if(d<=v){m.pos=[to[0],to[1]];return true}m.pos=[m.pos[0]+dx/d*v,m.pos[1]+dy/d*v];return false}
+let tick=0;
+function moveDrones(){
+  tick++;
+  missions.forEach(m=>{
+    const c=centroid(m.poly);
+    if(m.status==='Spraying'){
+      if(m.lanes){const L=m.lanes[m.ti%m.lanes.length],k=m.leg||0,to=k?[L[2],L[3]]:[L[0],L[1]];if(step(m,to,.9)){if(k){m.ti++;m.leg=0}else m.leg=1}}
+      else step(m,c,.9);
+    }else if(m.status==='Monitoring'){const a=tick/240+m.id*1;step(m,[c[0]+Math.cos(a)*70,c[1]+Math.sin(a)*32],1.1)}
+    else if(m.status==='En Route')step(m,c,.8);
+    else if(m.status==='Returning')step(m,BASE,1);
+  });
+  drawDrones();
+}
+setInterval(moveDrones,1000/30);
+$('ov').addEventListener('click',e=>{const p=e.target.closest('.plot');if(!p)return;sel=+p.dataset.i;renderMissions();renderDrone();telemetry()});
+function applyMap(){
+  const img=$('layer');
+  img.style.transform=focus?'scale(1.9)':`scale(${zoom})`;
+  $('map').classList.toggle('map-zoomed',focus||zoom>1);
+  img.style.transformOrigin=focus?'960px 447px':'903px 608px';
+  $('zfield').setAttribute('aria-pressed',focus);
+}
+
+// events
+$('missionList').addEventListener('click',e=>{const r=e.target.closest('.row');if(!r)return;sel=+r.dataset.i;renderMissions();renderDrone();telemetry()});
+$('filterBtn').addEventListener('click',e=>{e.stopPropagation();const o=$('menu').classList.toggle('open');$('filterBtn').setAttribute('aria-expanded',o)});
+$('menu').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.f;renderMenu();renderMissions();$('menu').classList.remove('open');$('filterBtn').setAttribute('aria-expanded',false)});
+document.addEventListener('click',()=>{$('menu').classList.remove('open');$('filterBtn').setAttribute('aria-expanded',false)});
+const FOCUS={Fields:['health','coverage'],Drones:['drone','telemetry'],Missions:['missions','control']};
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.removeAttribute('aria-current'));t.setAttribute('aria-current','page');
+  const f=FOCUS[t.textContent.trim()];document.querySelectorAll('.glass').forEach(g=>g.classList.toggle('focus',!!f&&f.includes(g.id)));
+  if(f)stage.dataset.focus=t.textContent.trim();else delete stage.dataset.focus;
+}));
+$('auto').addEventListener('click',()=>{autopilot=!autopilot;$('auto').setAttribute('aria-checked',autopilot)});
+$('tiles').addEventListener('click',e=>{const b=e.target.closest('.tile');if(!b)return;const a=b.dataset.act;
+  if(a==='Emergency'){$('dlgDrone').textContent=missions[sel].drone;$('dlgField').textContent='Field '+missions[sel].id;$('dlgCov').textContent=sel===0?Math.round(coverage)+'%':'its current';$('dlg').classList.add('open');$('dlgNo').focus();return}
+  setStatus(a)});
+$('dlgNo').addEventListener('click',()=>$('dlg').classList.remove('open'));
+$('dlgYes').addEventListener('click',()=>{$('dlg').classList.remove('open');setStatus('Emergency stop')});
+$('dlg').addEventListener('keydown',e=>{if(e.key==='Escape')$('dlg').classList.remove('open')});
+$('bell').addEventListener('click',e=>{e.stopPropagation();const o=$('pop').classList.toggle('open');$('bell').setAttribute('aria-expanded',o);if(o)renderEvents()});
+$('pop').addEventListener('click',e=>e.stopPropagation());
+document.addEventListener('click',()=>{$('pop').classList.remove('open');$('bell').setAttribute('aria-expanded',false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('pop').classList.remove('open');$('menu').classList.remove('open')}});
+$('markRead').addEventListener('click',()=>{events.forEach(e=>e.unread=false);renderEvents()});
+$('undo').addEventListener('click',()=>{const f=undoFn;undoFn=null;$('toast').classList.remove('show');if(f)f()});
+$('callout').addEventListener('click',()=>{sel=0;focus=true;applyMap();renderMissions();renderDrone();telemetry()});
+$('zin').addEventListener('click',()=>{focus=false;zoom=Math.min(zoom+.25,2.5);applyMap()});
+$('zout').addEventListener('click',()=>{focus=false;zoom=Math.max(zoom-.25,1);applyMap()});
+$('zreset').addEventListener('click',()=>{focus=false;zoom=1;applyMap()});
+$('zfield').addEventListener('click',()=>{focus=!focus;applyMap()});
+
+// desktop: the dashboard fills the whole window. Panels pin to the edges and the map covers the rest.
+// Below 1700×1040 everything scales down together (and up to 125% on very large screens); under 74% (text too small) it switches to the flowing layout.
+const stage=$('stage'),scaler=$('scaler');
+function fit(){
+  const W=innerWidth,H=innerHeight;
+  const k=Math.min(1.25,W/1700,H/1040);
+  const flow=W<=900||k<.74;
+  document.documentElement.classList.toggle('flow',flow);
+  const fw=$('fitwrap'),co=$('callout');
+  if(flow){for(const p of ['transform','width','height'])stage.style[p]='';scaler.style.width='';scaler.style.height='';fw.style.transform='';co.style.left=co.style.top='';return}
+  const LW=W/k,LH=H/k;
+  stage.style.width=LW+'px';stage.style.height=LH+'px';stage.style.transform=`scale(${k})`;
+  scaler.style.width=W+'px';scaler.style.height=H+'px';
+  const c=Math.max(LW/1806,LH/1216),tx=(LW-1806*c)/2,ty=(LH-1216*c)*.35;
+  fw.style.transform=`translate(${tx}px,${ty}px) scale(${c})`;
+  co.style.left=(tx+905*c)+'px';co.style.top=(ty+236*c)+'px';
+}
+const ro=new ResizeObserver(fit);ro.observe(document.documentElement);fit();
+
+// when embedded in the landing page, let the mouse wheel keep scrolling the page instead of getting stuck here
+// (and the scroll keys) — exactly once, instantly, so the page never stalls or double-jumps
+if(window.parent!==window){
+  const pg=()=>{try{return window.parent}catch(_){return null}};
+  addEventListener('wheel',e=>{const w=pg();if(!w)return;e.preventDefault();const k=e.deltaMode===1?16:e.deltaMode===2?innerHeight:1;w.scrollBy({top:e.deltaY*k,left:0,behavior:'instant'})},{passive:false});
+  addEventListener('keydown',e=>{const w=pg();if(!w||e.target.closest('input,textarea,select,[contenteditable]'))return;
+    const h=w.innerHeight*.85,m={PageDown:h,PageUp:-h,' ':e.shiftKey?-h:h,ArrowDown:60,ArrowUp:-60}[e.key];
+    if(m!==undefined&&!e.target.closest('button,a,[role=switch]')||(m!==undefined&&e.key.startsWith('Page'))){e.preventDefault();w.scrollBy({top:m,behavior:'instant'})}});
+}
+
+// live tick
+setInterval(()=>{
+  missions.forEach(m=>{
+    if(FLY[m.status]){m.t++;m.bat=Math.max(5,m.bat-.004);m.temp+=(Math.random()-.5)*.05}
+    if(m.status==='Spraying'){m.tank=Math.max(0,m.tank-.01)}
+  });
+  missionMin+=1/60;
+  if(missions[0].status==='Spraying'){coverage=Math.min(100,coverage+RATE/60);const mm=Math.floor(missionMin);if(hist[hist.length-1][0]<mm)hist.push([mm,coverage])}
+  renderDrone();renderCoverage();
+},1000);
+setInterval(telemetry,1500);
+
+renderMenu();renderMissions();renderDrone();renderCoverage();telemetry();applyMap();renderEvents();renderCallout();
+setInterval(renderEvents,60e3);
+
+// 3D drone: gentle hover, propellers always spinning
+(function(){
+  const box=$('drone3d');
+  if(!window.THREE||!THREE.GLTFLoader)return;
+  let renderer;
+  try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true})}catch(e){return}
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+  renderer.outputEncoding=THREE.sRGBEncoding;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+  box.appendChild(renderer.domElement);
+  const scene=new THREE.Scene();
+  const cam=new THREE.PerspectiveCamera(24,1,.1,50);
+  cam.position.set(.1,.95,3.55);cam.lookAt(.1,-.05,0);
+  scene.add(new THREE.HemisphereLight(0xe8f4ef,0x1a2422,1.25));
+  const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(2.5,4,3);scene.add(key);
+  const rim=new THREE.DirectionalLight(0x9fd8ff,1.1);rim.position.set(-3,2,-3);scene.add(rim);
+  const rig=new THREE.Group();scene.add(rig);
+  const spins=[];let ready=false;
+  new THREE.GLTFLoader().load('assets/drone.glb',g=>{
+    const m=g.scene;m.rotation.y=0.75;rig.add(m);
+    m.traverse(o=>{if(/^spin\d$/.test(o.name))spins.push(o);if(o.isMesh){o.material.side=THREE.DoubleSide}});
+    ready=true;box.classList.add('ready');size();
+  },undefined,()=>renderer.domElement.remove());
+  function size(){const w=box.clientWidth,h=box.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+  new ResizeObserver(size).observe(box);
+  const still=matchMedia('(prefers-reduced-motion: reduce)');
+  let t0=performance.now();
+  function frame(now){
+    const t=(now-t0)/1000;
+    if(ready&&!window.__paused){
+      const calm=still.matches;
+      rig.position.y=calm?0:Math.sin(t*1.6)*.05;
+      rig.rotation.z=calm?0:Math.sin(t*1.1)*.018;
+      rig.rotation.x=calm?0:Math.sin(t*1.3+1)*.015;
+      spins.forEach((s,i)=>{s.rotation.y=(i%3===0?1:-1)*t*(calm?4:23)});
+      renderer.render(scene,cam);
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+}
+</script>
+</body>
+</html>

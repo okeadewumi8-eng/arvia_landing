@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arvia — agricultural drone operations</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Metrophobic&display=swap" rel="stylesheet">
+<style>
+/* Implemented from the Arvia Figma landing page (Desktop - 2).
+   Type: the design uses Aeonik Pro, which isn't a web font here; Geist stands in.
+   Motion: hero zooms into the monitor until its screen becomes the live dashboard (Mercury-style, per the Figma note);
+   the feature section pins: text swaps on the left, the photo strip runs upward on the right, and each step's text brightens word by word. */
+:root{--ink:#24373f;--dark:#070708;--card:#101011;--green:#82f23b;--green-d:#64cc23;--mute:rgba(255,255,255,.6)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:auto}
+body{margin:0;background:#fff;color:var(--ink);font:400 16px/1.3 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+p,h1,h2,h3{margin:0;font-weight:400}
+h1,h2,h3{font-family:Metrophobic,Geist,system-ui,sans-serif;letter-spacing:-2px!important}
+.wrap{width:min(1280px,100% - 48px);margin-inline:auto}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;height:37px;padding:0 15px;font-size:14px;letter-spacing:-.28px;white-space:nowrap;border:1.5px solid transparent;transition:filter .2s,background .2s}
+.btn img{width:4px;height:7px}
+.btn-green{background:var(--green);border-color:var(--green-d);color:#000}
+.btn-white{background:#fff;border-color:#ccc;color:#000;box-shadow:inset 0 2px 0 2px rgba(255,146,107,.1)}
+.btn-glass{background:rgba(8,8,8,.5);border-color:rgba(134,134,134,.3);color:#fff;backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px)}
+.btn:hover{filter:brightness(1.08)}
+
+/* nav */
+.nav{position:fixed;z-index:50;top:23px;left:50%;transform:translateX(-50%);width:min(825px,100% - 32px);height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 23px;background:rgba(25,23,26,.7);border:.65px solid #2c2c2c;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.brand{display:flex;align-items:center;gap:7px}
+.brand .m{width:30px;height:30px}.brand .w{width:55px;height:19px}
+.links{display:flex;gap:14px;font-size:14px;color:#fff;letter-spacing:-.28px}
+.links a{width:87px;text-align:center;opacity:.92}.links a:hover{opacity:1;color:var(--green)}
+
+/* hero + zoom into the dashboard */
+.hero{position:relative;height:calc(100vh + 1600px);background:#fff}
+.pin{position:sticky;top:0;height:100vh;overflow:hidden;background:#fff}
+.scene{position:absolute;left:0;top:0;width:1440px;height:1047px;transform-origin:0 0;will-change:transform}
+.scene>.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vignette{position:absolute;left:-200px;top:-200px;right:-200px;bottom:-200px;background:rgba(23,23,23,.3);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  -webkit-mask:radial-gradient(ellipse 760px 430px at 908px 897px,transparent 55%,#000 100%);mask:radial-gradient(ellipse 760px 430px at 908px 897px,transparent 55%,#000 100%)}
+.monitor{position:absolute;left:592.55px;top:626.13px;width:286.57px;height:191.05px}
+.screen{position:absolute;left:632.08px;top:650.28px;width:208.6px;height:112px;background:#0d1212}
+.copy{position:absolute;left:50%;top:143px;width:min(760px,100% - 40px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:24px;text-align:center;color:#fff}
+.copy h1{font-size:59.8px;line-height:66px;white-space:nowrap}
+.copy p{font-size:20px;line-height:27px;letter-spacing:0;width:740px;max-width:100%;text-wrap:balance}
+@media (max-width:1024px){.copy p{font-size:16px;line-height:23px}}
+.copy .ctas{display:flex;gap:14px}
+.whiteout{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.dash{position:absolute;left:0;top:0;overflow:hidden;background:#0d1212;transform-origin:0 0;will-change:transform;box-shadow:0 30px 80px rgba(7,7,8,0)}
+.dash iframe{position:absolute;left:0;top:0;width:1860px;height:1000px;border:0;transform-origin:0 0;pointer-events:none}
+.dash.live iframe{pointer-events:auto}
+.hint{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);font-size:13px;color:rgba(36,55,63,.6);opacity:0;transition:opacity .3s;white-space:nowrap}
+
+/* trusted by */
+.trust{padding:72px 0 82px;text-align:center}
+.trust h2{font-size:64px;line-height:1;width:min(846px,100%);margin:0 auto;text-wrap:balance}
+.marquee{margin-top:55px;overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent);mask:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent)}
+.track{display:flex;width:max-content;animation:slide 40s linear infinite}
+.track img{width:1319px;height:96px;margin-right:77px;max-width:none}
+@keyframes slide{to{transform:translateX(-50%)}}
+
+/* features: pinned split panel (Armory-style). Text swaps on the left, the photo strip runs upward on the right */
+.feat{position:relative;height:calc(100vh + 2400px);background:var(--dark)}
+.feat .stick{position:sticky;top:0;height:100vh;overflow:hidden;display:flex;flex-direction:column;justify-content:center;gap:clamp(28px,5vh,82px);padding:100px 0 24px}
+.feat-h{text-align:center;display:flex;flex-direction:column;gap:22px;width:min(846px,100% - 48px);margin:0 auto}
+.eyebrow{color:var(--green);font-size:20px;letter-spacing:.7px;line-height:1}
+.feat-h h2{color:#fff;font-size:clamp(34px,min(4.45vw,6.4vh),64px);line-height:1;text-wrap:balance}
+.panel{position:relative;width:min(1152px,100% - 48px);height:min(576px,100vh - 400px);min-height:400px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr;column-gap:24px;overflow:hidden}
+.step{display:contents}
+.step .txt{grid-area:1/1;position:relative;padding:clamp(28px,5vh,46px) 47px 92px;display:flex;flex-direction:column;gap:clamp(14px,2.6vh,24px);color:#fff;background:var(--card);opacity:0;transform:translateY(24px);transition:opacity .45s,transform .55s cubic-bezier(.2,.7,.2,1);pointer-events:none}
+.step.on .txt{opacity:1;transform:none;pointer-events:auto}
+.step.past .txt{transform:translateY(-24px)}
+.step h3{font-size:clamp(30px,min(3.75vw,5.6vh),54px);line-height:1.06;max-width:494px}
+.step .d{font-size:clamp(16px,2.2vh,20px);line-height:1.3;letter-spacing:.7px;max-width:405px}
+.step .d span{opacity:.3;transition:opacity .25s}
+.step .d span.on{opacity:1}
+.more{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 17px;background:#1d1d20;border:1px solid rgba(255,255,255,.05);color:var(--green);font:500 14px/20px Geist,sans-serif}
+.more img{width:16px;height:16px}
+.step .pic{grid-area:1/2;position:relative;overflow:hidden;background:#5a5a5a;will-change:transform,filter;transform-origin:50% 40%}
+.step .pic>img:not(.shot){width:100%;height:100%;object-fit:cover}
+.pic .shot{position:absolute;left:8.7%;top:-28.3%;width:171.7%;max-width:none;height:auto;box-shadow:0 20px 50px rgba(0,0,0,.45)}
+.prog{grid-area:1/1;align-self:end;position:relative;margin:0 47px 36px;height:30px;z-index:2;pointer-events:none}
+.prog::before,.prog::after{content:"";position:absolute;top:0;bottom:0;width:12px;border:1.5px solid rgba(255,255,255,.55);border-left:0;border-right:0}
+.prog::before{left:0;border-left:1.5px solid rgba(255,255,255,.55);-webkit-mask:linear-gradient(#000 0 7px,transparent 7px calc(100% - 7px),#000 calc(100% - 7px));mask:linear-gradient(#000 0 7px,transparent 7px calc(100% - 7px),#000 calc(100% - 7px))}
+.prog::after{right:0;border-right:1.5px solid rgba(255,255,255,.55);-webkit-mask:linear-gradient(#000 0 7px,transparent 7px calc(100% - 7px),#000 calc(100% - 7px));mask:linear-gradient(#000 0 7px,transparent 7px calc(100% - 7px),#000 calc(100% - 7px))}
+.prog i{position:absolute;left:16px;right:16px;top:50%;height:3px;margin-top:-1.5px;background:rgba(130,242,59,.16)}
+.prog b{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--green)}
+
+/* precision */
+.prec{position:relative;height:calc(100vh + 2000px)}
+.prec-pin{position:sticky;top:0;height:100vh;min-height:620px;display:flex;align-items:center;padding:88px 0 32px}
+.prec .wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:stretch;width:min(1280px,100% - 48px)}
+.prec h2{font-size:64px;line-height:1.09;max-width:564px}
+.prec .sub{margin-top:24px;font-size:16px;letter-spacing:.7px}
+.metrics{margin-top:clamp(32px,6vh,64px);display:flex;flex-direction:column;gap:clamp(16px,2.6vh,26px)}
+.metric{opacity:.32;transition:opacity .45s}
+.metric.on,.metric.past{opacity:1}
+.metric .md{margin-top:12px;font-size:15px;line-height:1.45;color:rgba(36,55,63,.7);max-width:440px;max-height:0;opacity:0;overflow:hidden;transition:max-height .45s,opacity .35s,margin .45s}
+.metric.on .md{max-height:60px;opacity:1}
+.metric:not(.on) .md{margin-top:0}
+html.nomotion .metric .md,.prec.flat .metric .md{max-height:none;opacity:1;margin-top:12px}
+.metric .row{display:flex;justify-content:space-between;align-items:flex-end;gap:24px}
+.metric .v{font-size:clamp(34px,3.4vw,46px);line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.metric .k{font-size:15px;line-height:1.3;letter-spacing:.3px;color:rgba(36,55,63,.65);text-align:right;padding-bottom:4px}
+.ticks{position:relative;height:28px;margin-top:14px;background:repeating-linear-gradient(90deg,#b8b8b8 0 1.5px,transparent 1.5px 4px)}
+.ticks i{position:absolute;inset:0 auto 0 0;width:0;background:repeating-linear-gradient(90deg,var(--ink) 0 1.5px,transparent 1.5px 4px)}
+.prec .art{position:relative;background:rgba(227,227,227,.2);min-height:min(657px,100vh - 140px)}
+.drone3d{position:absolute;inset:0}
+.drone3d canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
+.drone3d img{position:absolute;left:50%;top:50%;width:100%;transform:translate(-50%,-50%);transition:opacity .4s}
+.drone3d.ready img{opacity:0}
+html.nomotion .prec,.prec.flat{height:auto}
+html.nomotion .prec-pin,.prec.flat .prec-pin{position:relative;height:auto;min-height:0;padding:116px 0}
+html.nomotion .metric,.prec.flat .metric{opacity:1}
+
+/* testimonial */
+.quote{--cw:min(1076px,100vw - 220px);--gap:72px;position:relative;background:#000;color:#fff;padding:72px 0 64px;overflow:hidden}
+.quote::before,.quote::after{content:"";position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.1);left:calc(50% - var(--cw)/2 - var(--gap)/2)}
+.quote::after{left:calc(50% + var(--cw)/2 + var(--gap)/2)}
+.qtrack{display:flex;gap:var(--gap);overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:0 calc(50% - var(--cw)/2);scroll-padding:0 calc(50% - var(--cw)/2);cursor:grab}
+.qtrack::-webkit-scrollbar{display:none}
+.qtrack.drag{cursor:grabbing;scroll-snap-type:none}
+.qcard{flex:none;width:var(--cw);scroll-snap-align:center;display:grid;grid-template-columns:1fr minmax(0,438px);gap:48px;padding:37px;background:#141415;transition:opacity .4s}
+.qcard:not(.on){opacity:.55}
+.qtxt{display:flex;flex-direction:column;min-width:0}
+.qlogo{align-self:flex-start;height:56px;padding:0 15px;display:flex;align-items:center;background:#2a2a2d;font:600 22px/1 Geist,sans-serif;letter-spacing:-.3px;color:#fff}
+.qcard q{margin-top:auto;font-size:clamp(20px,1.85vw,27px);line-height:1.3;letter-spacing:-.2px;quotes:"" ""}
+.qcard cite{margin-top:44px;font-style:normal;font-size:18px;line-height:1.45}
+.qcard cite span{display:block;color:rgba(255,255,255,.5)}
+.qcard img{width:100%;height:auto;aspect-ratio:438/575;object-fit:cover;object-position:50% 20%;display:block;pointer-events:none}
+.qnav{display:flex;justify-content:flex-end;align-items:center;gap:8px;width:var(--cw);margin:28px auto 0}
+.qnote{margin-right:auto;font-size:13px;color:rgba(255,255,255,.45)}
+.qnav span{margin-right:24px;font-size:14px;color:rgba(255,255,255,.5);font-variant-numeric:tabular-nums}
+.qnav button{width:44px;height:44px;display:grid;place-items:center;background:#1d1d20;border:1px solid rgba(255,255,255,.08);color:#fff;cursor:pointer;font:400 18px/1 Geist,sans-serif}
+.qnav button:hover:not(:disabled){color:var(--green)}
+.qnav button:disabled{opacity:.35;cursor:default}
+@media (max-width:900px){.prec .wrap{grid-template-columns:1fr}.metrics{margin-top:48px}.prec .art{min-height:340px}}
+@media (max-width:600px){.qnote{display:none}}
+@media (max-width:900px){.quote{--cw:calc(100vw - 64px);--gap:20px}.quote::before,.quote::after{display:none}.qcard{grid-template-columns:1fr;gap:28px;padding:22px}.qcard .qimg{order:-1}.qcard img{aspect-ratio:4/3}.qcard q{margin-top:28px}.qcard cite{margin-top:28px;font-size:16px}.qlogo{height:44px;font-size:18px}}
+
+/* faq */
+.faq{padding:81px 0 75px}
+.faq-top{display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap}
+.faq h2{font-size:54px;line-height:57px}
+.chips{display:flex;gap:16px;flex-wrap:wrap}
+.chip{height:50px;padding:0 15px;font-size:14px;color:#000;border:1px solid #c2c2c2;text-transform:uppercase;white-space:nowrap}
+.chip[aria-selected=true]{background:#f3f4f4;border-color:#f3f4f4}
+.faq-body{display:grid;grid-template-columns:482px 581px;justify-content:space-between;margin-top:17px}
+.faq-intro{padding:29px 0;font-size:16px;letter-spacing:.7px}
+.qa{border-bottom:1px solid rgba(36,55,63,.08)}
+.qa button{width:100%;display:flex;justify-content:space-between;gap:24px;align-items:center;padding:26px 0;text-align:left;font-size:24px;line-height:1.2;color:#000}
+.qa button img{width:20px;height:20px;transition:transform .25s}
+.qa[open] button img{transform:rotate(45deg)}
+.qa .a{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s}
+.qa[open] .a{grid-template-rows:1fr}
+.qa .a>div{overflow:hidden}
+.qa .a p{padding:0 48px 26px 47px;font-size:16px;line-height:1.4;letter-spacing:.1px;color:rgba(0,0,0,.7)}
+
+/* cta + footer */
+.foot{position:relative;background:var(--dark);color:#fff;padding:70px 0 52px;overflow:hidden}
+.foot>.wrap{position:relative;z-index:1}
+.foot .wm{position:absolute;left:0;right:0;bottom:0;aspect-ratio:1440/313.6;overflow:hidden;pointer-events:none}
+.foot .wm img{display:block;width:100%;height:auto}
+/* section break (Terminal-style): the white FAQ dips into the dark footer as a wide centre tab with straight angled shoulders */
+.cta{display:flex;flex-direction:column;align-items:center;gap:28px;text-align:center;width:min(673px,100%);margin:0 auto}
+.cta h2{font-size:59.8px;line-height:66px;letter-spacing:-1.5px;text-wrap:balance}
+.cta p{font-size:20px;line-height:27px;letter-spacing:.16px;width:min(641px,100%)}
+.cols{display:grid;grid-template-columns:1fr 236px 236px 390px;gap:20px;align-items:center;margin-top:119px;font-size:14px;line-height:27px;letter-spacing:.11px}
+.fbrand .logo{display:flex;align-items:center;gap:11px}.fbrand .logo .m{width:53px;height:53px}.fbrand .logo .w{width:99px;height:34px}
+.fbrand p{margin-top:58px;font-size:24px;line-height:1.2;white-space:nowrap}
+.cols h4{margin:0 0 20px;font-weight:400;text-transform:uppercase}
+.cols ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:11px}
+.cols ul a:hover{color:var(--green)}
+.reach .big{font-size:24px;line-height:1.2;letter-spacing:0}
+.reach h4+.big{margin-bottom:41px}
+.social{display:flex;gap:20px;align-items:center}.social img{width:24px;height:24px}.social a:nth-child(2) img{width:16px;height:16px}
+.legal{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:260px;font-size:14px;line-height:27px;color:var(--mute)}
+.legal b{font-weight:400;color:#fff}
+
+/* smaller screens */
+@media (max-width:1100px){
+  .faq-body{grid-template-columns:1fr}
+  .cols{grid-template-columns:1fr 1fr}
+  .prec h2,.trust h2{font-size:48px}
+}
+@media (max-width:900px){
+  .links{display:none}
+  .feat{height:auto}
+  .feat .stick{position:relative;height:auto;padding:80px 0}
+  .panel{display:flex;flex-direction:column;gap:20px;height:auto;overflow:visible}
+  .step{display:block;background:var(--card)}
+  .step .txt{opacity:1;transform:none;pointer-events:auto;padding:32px 24px 96px}
+  .step .pic{aspect-ratio:1;transform:none!important;filter:none!important}
+  .step .d span{opacity:1}
+  .prog{display:none}
+  .copy h1,.cta h2{font-size:40px;line-height:44px}
+  .copy h1{white-space:normal;text-wrap:balance}
+  .copy h1 br{display:none}
+  .trust h2{font-size:38px}
+}
+@media (max-width:600px){.cols{grid-template-columns:1fr;align-items:start;row-gap:44px}.fbrand p{margin-top:32px}.legal{margin-top:140px}.faq h2{font-size:40px}.chip{height:42px}}
+html.nomotion .hero{height:auto}
+html.nomotion .pin{position:relative;height:min(100svh,1047px)}
+html.nomotion .static-dash{display:block}
+html.nomotion .dash,html.nomotion .whiteout,html.nomotion .hint{display:none}
+@media (min-width:901px){html.nomotion .feat{height:auto}html.nomotion .feat .stick{position:relative;height:auto;padding:110px 0}html.nomotion .panel{display:flex;flex-direction:column;gap:24px;height:auto;overflow:visible}html.nomotion .step{display:grid;grid-template-columns:1fr 1fr;column-gap:24px;min-height:460px}html.nomotion .step .txt{grid-area:auto;opacity:1;transform:none;pointer-events:auto;padding:46px 47px}html.nomotion .step .pic{grid-area:auto;transform:none!important;filter:none!important}html.nomotion .step .d span{opacity:1}html.nomotion .prog{display:none}}
+.static-dash{display:none;padding:40px 0 0}
+.static-dash .frame{position:relative;aspect-ratio:1700/1197;overflow:hidden;background:#0d1212}
+.static-dash iframe{position:absolute;left:0;top:0;width:1700px;height:1197px;border:0;transform-origin:0 0}
+.static-dash a{display:inline-block;margin-top:12px;font-size:14px;text-decoration:underline}
+@media (prefers-reduced-motion:reduce){.track{animation:none}*{transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="#top" aria-label="Arvia home"><img class="m" src="assets/logo-mark.svg" alt=""><img class="w" src="assets/logo-word.svg" alt=""></a>
+  <nav class="links" aria-label="Main"><a href="#product">Product</a><a href="#features">Technology</a><a href="#results">Solutions</a><a href="#about">About</a></nav>
+  <a class="btn btn-green" href="#features">Explore Our Solutions <img src="assets/chevron.svg" alt=""></a>
+</header>
+
+<main id="top">
+<section class="hero" id="hero">
+  <div class="pin" id="pin">
+    <div class="scene" id="scene">
+      <img class="bg" src="assets/hero.webp" alt="A desk with a monitor standing in a vineyard at golden hour" fetchpriority="high">
+      <div class="vignette"></div>
+      <img class="monitor" src="assets/monitor.png" alt="">
+      <div class="screen"><img src="assets/dashboard-shot.webp" alt="" style="width:100%;height:100%;object-fit:cover"></div>
+    </div>
+    <div class="copy" id="copy">
+        <h1>Take your farming operations<br> to new heights.</h1>
+        <p>Harness the power of agricultural drones to optimise crop spraying, monitor field conditions and manage your farm with greater precision.</p>
+        <div class="ctas"><a class="btn btn-white" href="#features">Explore Our Solutions <img src="assets/chevron.svg" alt=""></a><a class="btn btn-glass" href="#product" id="demoBtn">View Demo</a></div>
+    </div>
+    <div class="whiteout" id="whiteout"></div>
+    <div class="dash" id="dash"><iframe id="dashFrame" src="dashboard.html" title="Arvia live operations dashboard" tabindex="-1"></iframe></div>
+    <p class="hint" id="hint">This is the live dashboard: try selecting a field or a mission action</p>
+  </div>
+  <div class="wrap static-dash" id="product-static">
+    <div class="frame" id="sframe"><iframe src="dashboard.html" title="Arvia live operations dashboard" loading="lazy"></iframe></div>
+    <a href="dashboard.html">Open the full dashboard</a>
+  </div>
+</section>
+<span id="product" aria-hidden="true" style="position:relative;top:-60px;display:block"></span>
+
+<section class="trust" id="about">
+  <h2>Powering the farms shaping the future of agriculture.</h2>
+  <div class="marquee" aria-label="Partners and technology"><div class="track"><img src="assets/logos.png" alt="Node.js, Python, PHP, Go, John Deere, Cargill, Bunge and curl"><img src="assets/logos.png" alt=""></div></div>
+</section>
+
+<section class="feat" id="features">
+  <div class="stick">
+    <div class="feat-h"><p class="eyebrow">Advancing Modern Agriculture</p><h2>Built for the farmers shaping the future of agriculture.</h2></div>
+    <div class="panel" id="panel">
+      <article class="step on"><div class="txt"><h3>Drone Fleet Monitoring</h3><p class="d">Track active agricultural drones, battery levels, tank capacity and operational status from one centralised dashboard. Know which drones are deployed, available or require attention.</p><a class="more" href="#product">Learn more <img src="assets/arrow-green.svg" alt=""></a></div><div class="pic"><img src="assets/card-fleet.webp" alt="A spraying drone flying over a wheat field" loading="lazy"></div></article>
+      <article class="step"><div class="txt"><h3>Track field coverage in real time</h3><p class="d">See how much of your farmland has been covered, monitor spraying progress and track completed areas against your mission targets.</p><a class="more" href="#results">Learn more <img src="assets/arrow-green.svg" alt=""></a></div><div class="pic"><img src="assets/card-coverage.webp" alt="Hillside farmland with a mapped coverage grid" loading="lazy"></div></article>
+      <article class="step"><div class="txt"><h3>Plan and control every mission</h3><p class="d">Create flight paths, configure spraying operations and manage drone activity remotely. From deployment to return, keep every mission on track.</p><a class="more" href="#product">Learn more <img src="assets/arrow-green.svg" alt=""></a></div><div class="pic"><img src="assets/card-mission.webp" alt="" loading="lazy"><img class="shot" src="assets/dashboard-shot.webp" alt="Arvia mission dashboard" loading="lazy"></div></article>
+      <article class="step"><div class="txt"><h3>Understand the health of your crops</h3><p class="d">Turn aerial imagery into actionable field insights. Identify crop stress, monitor vegetation health and understand field conditions through intelligent mapping and analysis.</p><a class="more" href="#results">Learn more <img src="assets/arrow-green.svg" alt=""></a></div><div class="pic"><img src="assets/card-health.webp" alt="Aerial field with an NDVI heatmap overlay" loading="lazy"></div></article>
+      <div class="prog" aria-hidden="true"><i><b id="progFill"></b></i></div>
+    </div>
+  </div>
+</section>
+
+<section class="prec" id="results">
+  <div class="prec-pin">
+    <div class="wrap">
+      <div>
+        <h2>Built for the field.</h2>
+        <p class="sub">A closer look at what the Arvia drone carries into every mission.</p>
+        <div class="metrics" id="metrics">
+          <div class="metric on"><div class="row"><span class="v" data-n="3200" data-d="0" data-u=" rpm">3,200 rpm</span><span class="k">Rotor speed</span></div><div class="ticks"><i data-p="80"></i></div><p class="md">Four carbon-fibre rotors keep the drone steady in winds up to 12 m/s.</p></div>
+          <div class="metric"><div class="row"><span class="v" data-n="28" data-d="0" data-u=" min">28 min</span><span class="k">Battery life</span></div><div class="ticks"><i data-p="70"></i></div><p class="md">A hot-swappable smart battery. Swap it in under a minute and keep flying.</p></div>
+          <div class="metric"><div class="row"><span class="v" data-n="30" data-d="0" data-u=" L">30 L</span><span class="k">Spray tank</span></div><div class="ticks"><i data-p="75"></i></div><p class="md">Four pressure nozzles lay down an even 7 m swath on every pass.</p></div>
+          <div class="metric"><div class="row"><span class="v" data-n="21" data-d="0" data-u=" ha/hr">21 ha/hr</span><span class="k">Field coverage</span></div><div class="ticks"><i data-p="85"></i></div><p class="md">Flies an autonomous route over up to 21 hectares an hour.</p></div>
+        </div>
+      </div>
+      <div class="art"><div class="drone3d" id="precDrone" role="img" aria-label="Arvia spraying drone, the view moving to each feature in turn"><img src="assets/hexacopter.webp" alt="" id="precFallback"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="quote" aria-roledescription="carousel" aria-label="What farm teams say">
+  <div class="qtrack" tabindex="0">
+    <article class="qcard on" aria-roledescription="slide" aria-label="1 of 4">
+      <div class="qtxt"><div class="qlogo">Harrow Creek</div><q>Arvia has completely changed how we understand and manage our farmland. The aerial insights give us a level of visibility we never had before, helping us spot crop stress early and use our resources more efficiently.</q><cite>Mike Grey<span>Farm Operations Director, Harrow Creek Farms</span></cite></div>
+      <div class="qimg"><img src="assets/p-mike.webp" alt="Portrait of Mike Grey in a wheat field" loading="lazy" width="438" height="575"></div>
+    </article>
+    <article class="qcard" aria-roledescription="slide" aria-label="2 of 4">
+      <div class="qtxt"><div class="qlogo">Ridgeway Farms</div><q>We used to walk 1,200 hectares to find problems. Now the fleet flies the whole estate before breakfast and tells us exactly which rows need attention, so the team goes straight to work.</q><cite>Sarah Whitfield<span>Head of Agronomy, Ridgeway Farms</span></cite></div>
+      <div class="qimg"><img src="assets/p-sarah.webp" alt="Portrait of Sarah Whitfield at a farm fence" loading="lazy" width="438" height="575"></div>
+    </article>
+    <article class="qcard" aria-roledescription="slide" aria-label="3 of 4">
+      <div class="qtxt"><div class="qlogo">Valle Verde</div><q>Spraying with Arvia cut our chemical use by almost a third. Every pass is logged and mapped, so audits that took a week now take an afternoon.</q><cite>Lucía Benítez<span>Operations Lead, Valle Verde Cooperative</span></cite></div>
+      <div class="qimg"><img src="assets/p-lucia.webp" alt="Lucía Benítez walking through a maize field" loading="lazy" width="438" height="575"></div>
+    </article>
+    <article class="qcard" aria-roledescription="slide" aria-label="4 of 4">
+      <div class="qtxt"><div class="qlogo">Northfield Grain</div><q>Setup took a day. Within a month the drones were running scheduled missions on their own, and the yield maps have changed how we plan every season.</q><cite>Tom Hendricks<span>Owner, Northfield Grain</span></cite></div>
+      <div class="qimg"><img src="assets/p-tom.webp" alt="Tom Hendricks checking his wheat field" loading="lazy" width="438" height="575"></div>
+    </article>
+  </div>
+  <div class="qnav"><span id="qCount">1 / 4</span><small class="qnote">Arvia is a concept brand. These farms, people and quotes are illustrative.</small><button type="button" id="qPrev" aria-label="Previous testimonial">&larr;</button><button type="button" id="qNext" aria-label="Next testimonial">&rarr;</button></div>
+</section>
+
+<section class="faq" id="faq">
+  <div class="wrap">
+    <div class="faq-top"><h2>FAQs</h2><div class="chips" role="tablist" id="chips"></div></div>
+    <div class="faq-body">
+      <p class="faq-intro">Get answers to common questions about Arvia, our drone-powered agricultural intelligence platform, and how it helps you manage your fields with greater precision.</p>
+      <div id="qas"></div>
+    </div>
+  </div>
+</section>
+
+<footer class="foot">
+  <div class="wm" aria-hidden="true"><img src="assets/foot-wordmark.svg" alt=""></div>
+  <div class="wrap">
+    <div class="cta"><h2>The future of farming is already taking flight.</h2><p>Whether you manage a commercial farm, oversee agricultural operations or are looking to modernise your farming processes.</p><a class="btn btn-green" href="#product">Explore Our Solutions <img src="assets/chevron.svg" alt=""></a></div>
+    <div class="cols">
+      <div class="fbrand"><div class="logo"><img class="m" src="assets/logo-mark.svg" alt=""><img class="w" src="assets/logo-word.svg" alt="Arvia"></div><p>Precision agriculture.<br>Smarter decisions.</p></div>
+      <div><h4>Technology</h4><ul><li><a href="#features">Aerial Field Intelligence</a></li><li><a href="#features">Crop Health Monitoring</a></li><li><a href="#features">Drone Operations</a></li><li><a href="#results">Field Analytics</a></li></ul></div>
+      <div><h4>Solutions</h4><ul><li><a href="#features">Precision Spraying</a></li><li><a href="#features">Field Mapping</a></li><li><a href="#product">Fleet Management</a></li><li><a href="#faq">Support</a></li></ul></div>
+      <div class="reach"><h4>Reach Us</h4><p class="big">Ready to take your farm further?</p><h4>Follow us today</h4><div class="social"><a href="https://www.linkedin.com" aria-label="LinkedIn"><img src="assets/linkedin.svg" alt=""></a><a href="https://x.com" aria-label="X"><img src="assets/x.svg" alt=""></a><a href="https://www.youtube.com" aria-label="YouTube"><img src="assets/youtube.svg" alt=""></a></div></div>
+    </div>
+    <div class="legal"><span>Copyright © 2026 Arvia. A fictional concept brand.</span><span>Designed by <b>King Ade Studios</b></span></div>
+  </div>
+</footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js" defer></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t)};
+const lerp=(a,b,t)=>a+(b-a)*t;
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+const narrow=()=>innerWidth<600||still.matches;
+const stacked=()=>innerWidth<=900||still.matches;
+
+// ---------- hero: zoom into the monitor until its screen is the dashboard
+const vig=document.querySelector('.vignette'),hero=$('hero'),scene=$('scene'),dash=$('dash'),frame=$('dashFrame'),copy=$('copy'),white=$('whiteout'),hint=$('hint');
+const SCR={x:632.08,y:650.28,w:208.6,h:112},DW=1700,DH=1197;
+// the hero dashboard keeps the monitor screen's exact shape (208.6×112) for the whole zoom, so it is laid out at 1860×1000
+const HW=1860,HH=1000;
+function heroFrame(){
+  const vw=innerWidth,vh=innerHeight;
+  if(narrow()){
+    document.documentElement.classList.add('nomotion');
+    const H=Math.min(vh,1047),s=Math.max(vw/1440,H/1047);
+    scene.style.transform=`translate(${Math.min(0,vw/2-736*s)}px,${H-1047*s}px) scale(${s})`;
+    copy.style.top=Math.max(100,(H-1047*s)+143*s)+'px';copy.style.opacity=1;sizeStatic();return}
+  document.documentElement.classList.remove('nomotion');
+  const s=Math.max(vw/1440,vh/1047);
+  const tx=(vw-1440*s)/2,ty=Math.min(0,(vh-1047*s)*.4);
+  const range=hero.offsetHeight-vh;
+  const p=clamp(-hero.getBoundingClientRect().top/range);
+  const e=ease(clamp(p/.72)); // zoom finishes at 72%; the rest of the scroll holds the dashboard in place
+  // final dashboard size: same proportions as the design (989×697 at 1440 wide), always inside the window
+  const W1=Math.min(vw*(vw<1100?.9:.687),(vh-140)*SCR.w/SCR.h);
+  const Z=lerp(1,W1/(SCR.w*s),e);
+  const c0x=tx+(SCR.x+SCR.w/2)*s,c0y=ty+(SCR.y+SCR.h/2)*s;
+  const cx=lerp(c0x,vw/2,e),cy=lerp(c0y,vh/2+20,e);
+  const k=s*Z;
+  scene.style.transform=`translate(${cx-(SCR.x+SCR.w/2)*k}px,${cy-(SCR.y+SCR.h/2)*k}px) scale(${k})`;
+  // the dashboard box is laid out once at its final size and only scaled while zooming (no relayout per frame)
+  const w=SCR.w*k,h=SCR.h*k,H1=W1*SCR.h/SCR.w,sc=w/W1;
+  if(dash.dataset.w!=W1){dash.dataset.w=W1;dash.style.width=W1+'px';dash.style.height=H1+'px';frame.style.transform=`scale(${W1/HW})`}
+  dash.style.transform=`translate(${cx-w/2}px,${cy-h/2}px) scale(${sc})`;
+  dash.style.borderRadius=lerp(0,8,e)/sc+'px';
+  dash.style.boxShadow=`0 ${30/sc}px ${80/sc}px rgba(7,7,8,${.25*smooth(.5,.75,p)})`;
+  // the blurred vignette is costly to redraw while zooming, so it fades out as the zoom starts
+  vig.style.opacity=1-smooth(.02,.2,p);vig.style.display=p>.22?'none':'';
+  copy.style.top=Math.max(100,ty+143*s)+'px';
+  copy.style.transform=`translate(-50%,${-160*smooth(0,.25,p)}px)`;
+  copy.style.opacity=1-smooth(0,.18,p);
+  white.style.opacity=smooth(.38,.72,p);
+  try{frame.contentWindow.__paused=hero.getBoundingClientRect().bottom<0}catch(_){}
+  const live=p>.72;dash.classList.toggle('live',live);frame.tabIndex=live?0:-1;hint.style.opacity=live?1:0;
+}
+function sizeStatic(){const f=$('sframe');if(!f)return;const i=f.querySelector('iframe');i.style.transform=`scale(${f.clientWidth/DW})`}
+$('demoBtn').addEventListener('click',e=>{if(narrow())return;e.preventDefault();scrollTo({top:hero.offsetTop+(hero.offsetHeight-innerHeight)*.76,behavior:still.matches?'auto':'smooth'})});
+document.querySelectorAll('a[href="#product"]').forEach(a=>a.addEventListener('click',e=>{if(narrow())return;e.preventDefault();scrollTo({top:hero.offsetTop+(hero.offsetHeight-innerHeight)*.76,behavior:'smooth'})}));
+
+// in-page links glide (the page itself keeps instant scrolling so the dashboard can pass the wheel through cleanly)
+document.querySelectorAll('a[href^="#"]:not([href="#product"])').forEach(a=>a.addEventListener('click',e=>{const t=document.querySelector(a.getAttribute('href'));if(!t)return;e.preventDefault();t.scrollIntoView({behavior:still.matches?'auto':'smooth'})}));
+
+// ---------- features: pinned split panel (text swaps, photo strip runs upward, words brighten)
+const feat=$('features'),panel=$('panel'),stepsEl=[...panel.querySelectorAll('.step')],pics=stepsEl.map(x=>x.querySelector('.pic'));
+const words=stepsEl.map(x=>{const d=x.querySelector('.d');const ws=d.textContent.trim().split(/\s+/);d.innerHTML=ws.map(w=>`<span>${w}</span>`).join(' ');return [...d.children]});
+function featFrame(){
+  if(stacked()){pics.forEach(p=>{p.style.transform='';p.style.filter=''});return}
+  const range=feat.offsetHeight-innerHeight;
+  const p=clamp(-feat.getBoundingClientRect().top/range);
+  const pos=clamp(p*1.1-.05)*3; // 0..3, the photo strip moves continuously with the scroll
+  // each new photo slides up over the one before it; the covered photo stays put, easing back and dimming slightly
+  pics.forEach((el,i)=>{const d=i-pos;
+    if(d>0){el.style.transform=`translateY(${Math.min(d,1)*100}%)`;el.style.filter=''}
+    else{const c=clamp(-d);el.style.transform=`scale(${1-.06*c})`;el.style.filter=`brightness(${1-.45*c})`}
+    el.style.zIndex=i+1});
+  const active=Math.min(3,Math.round(pos));
+  stepsEl.forEach((el,i)=>{el.classList.toggle('on',i===active);el.classList.toggle('past',i<active)});
+  $('progFill').style.width=(clamp(p*1.1-.05)*100)+'%';
+  words.forEach((ws,i)=>{const r=i===active?clamp((pos-i+.5)/.45):i<active?1:0;const n=Math.round(r*ws.length);ws.forEach((w,j)=>w.classList.toggle('on',j<n))});
+}
+
+// ---------- precision results: pinned; each result takes its turn as you scroll and the drone turns with it
+const prec=$('results'),rows=[...document.querySelectorAll('#metrics .metric')];
+const fmt=(el,k)=>{const n=+el.dataset.n,d=+el.dataset.d;el.textContent=(n*k).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})+el.dataset.u};
+const precState={pos:0};
+function precFrame(){
+  const flat=stacked();prec.classList.toggle('flat',flat);
+  if(flat){rows.forEach(r=>{r.classList.add('past');r.querySelector('.ticks i').style.width=r.querySelector('.ticks i').dataset.p+'%';fmt(r.querySelector('.v'),1)});precState.pos=3;return}
+  const rc=prec.getBoundingClientRect(),run=prec.offsetHeight-innerHeight;
+  const p=clamp(-rc.top/run),pos=clamp(p*1.06+.06)*3.999;precState.pos=pos;
+  const act=Math.floor(pos),local=pos-act;
+  rows.forEach((r,i)=>{const k=i<act?1:i>act?0:ease(clamp(local/.4));
+    r.classList.toggle('on',i===act);r.classList.toggle('past',i<act);
+    fmt(r.querySelector('.v'),k);const t=r.querySelector('.ticks i');t.style.transition='none';t.style.width=(t.dataset.p*k)+'%'});
+}
+// 3D drone for the results section (same model as the dashboard)
+(function(){
+  const box=$('precDrone');
+  const go=()=>{
+  if(!window.THREE||!THREE.GLTFLoader)return;
+  let renderer;try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true})}catch(e){return}
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.outputEncoding=THREE.sRGBEncoding;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
+  box.appendChild(renderer.domElement);
+  const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(22,1,.1,50);
+  cam.position.set(0,.55,4.2);cam.lookAt(0,0,0);
+  scene.add(new THREE.HemisphereLight(0xffffff,0x6b7c80,1.4));
+  const key=new THREE.DirectionalLight(0xffffff,2.4);key.position.set(2.5,4,3);scene.add(key);
+  const rim=new THREE.DirectionalLight(0xcfe9ff,1);rim.position.set(-3,2,-3);scene.add(rim);
+  const rig=new THREE.Group();scene.add(rig);const spins=[];let ready=false;
+  // camera shots per spec: look at a part of the drone (rig space) from an offset (world space); last shot is the whole drone
+  const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+  const S=[{t:V(.457,.191,.335),o:V(.5,.32,.9),yaw:.45},{t:V(0,.18,0),o:V(.2,1.55,1.15),yaw:.9},{t:V(0,-.08,.12),o:V(.38,.04,1.2),yaw:.25},{t:V(0,0,0),o:V(0,.55,4.2),yaw:.6}];
+  new THREE.GLTFLoader().load('assets/drone.glb',g=>{
+    const m=g.scene;const bb=new THREE.Box3().setFromObject(m),c=bb.getCenter(new THREE.Vector3()),sz=bb.getSize(new THREE.Vector3());
+    const k=1.3/Math.max(sz.x,sz.z);m.scale.setScalar(k);m.position.sub(c.multiplyScalar(k));rig.add(m);
+    m.traverse(o=>{if(/^spin\d$/.test(o.name))spins.push(o);if(o.isMesh)o.material.side=THREE.DoubleSide});
+    ready=true;box.classList.add('ready');size();
+  },undefined,()=>renderer.domElement.remove());
+  function size(){const w=box.clientWidth,h=box.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+  new ResizeObserver(size).observe(box);
+  let vis=false;new IntersectionObserver(e=>vis=e[0].isIntersecting).observe(box);
+  const cT=S[0].t.clone(),cO=S[0].o.clone();let cY=S[0].yaw;const t0=performance.now(),tw=new THREE.Vector3(),tT=new THREE.Vector3(),tO=new THREE.Vector3();
+  (function loop(now){
+    requestAnimationFrame(loop);
+    if(!ready||!vis)return;
+    const t=(now-t0)/1000,calm=still.matches,pos=precState.pos;
+    const i=Math.min(2,Math.floor(pos)),f=pos>=3?1:smooth(.5,1,pos-i),a=S[i],b=S[Math.min(3,i+1)];
+    tT.lerpVectors(a.t,b.t,f);tO.lerpVectors(a.o,b.o,f);const yaw=lerp(a.yaw,b.yaw,f);
+    const k=calm?1:.09;cT.lerp(tT,k);cO.lerp(tO,k);cY+=(yaw-cY)*k;
+    rig.rotation.set(0,cY+(calm?0:Math.sin(t*.35)*.05),0);
+    rig.position.y=calm?0:Math.sin(t*1.6)*.015;rig.updateMatrixWorld();
+    tw.copy(cT).applyMatrix4(rig.matrixWorld);
+    cam.position.copy(tw).add(cO);cam.lookAt(tw);
+    spins.forEach((s,k)=>{s.rotation.y=(k%3===0?1:-1)*t*(calm?4:26)});
+    renderer.render(scene,cam);
+  })(t0);
+  };
+  if(window.THREE)go();else addEventListener('load',go);
+})();
+
+// ---------- FAQ: categories + accordion
+const FAQ={'Core technology':[
+  ['What does Arvia actually do?','Arvia uses agricultural drones, aerial imaging and intelligent data analysis to give farmers a clearer picture of their fields. From crop health monitoring to precision spraying, we help you identify problems, make informed decisions and manage your farmland more efficiently.'],
+  ['How does drone-powered crop monitoring work?','Our drones capture detailed aerial images of your farmland, helping identify variations in crop health, growth patterns and potential stress areas. These insights are translated into actionable field intelligence.'],
+  ['Can Arvia identify crop diseases and stressed areas?','Arvia helps detect visual indicators of crop stress, uneven growth and potential problem areas through aerial monitoring. These insights help farmers investigate issues earlier and take targeted action.'],
+  ['How accurate is the data captured by Arvia?','Data accuracy depends on the drone sensors, imaging conditions, flight planning and analysis methods used. Arvia is designed to provide detailed field-level insights that support more informed agricultural decisions.'],
+  ['Can I monitor multiple farms from one platform?','Yes. Arvia is designed to give farm operators a consolidated view of their agricultural operations, making it easier to monitor multiple fields, track missions and review field intelligence from one place.']],
+ 'Value':[
+  ['How can Arvia reduce farming costs?','By identifying areas that require attention and enabling targeted interventions, Arvia can help reduce unnecessary spraying, optimise resource use and improve operational efficiency.'],
+  ['Can Arvia help improve crop yields?','Arvia provides insights that help farmers identify potential crop issues, monitor field conditions and make timely interventions. This supports better crop management and improved yield potential.']],
+ 'Implementation':[
+  ['What types of farms can use Arvia?','Arvia is designed for different agricultural operations, including commercial farms, plantations and large-scale crop production.'],
+  ['How do I get started with Arvia?','Getting started begins with understanding your farm size, crop type and operational needs. Our team can help determine the right drone monitoring and agricultural intelligence solution for your operation.']],
+ 'Field operations':[
+  ['Does Arvia handle precision spraying?','Yes. Arvia supports drone-assisted precision spraying, helping operators target designated areas and apply treatments more efficiently.'],
+  ['Can I monitor drone missions in real time?','Arvia\u2019s dashboard provides operational visibility into drone activity, mission progress and relevant flight telemetry, helping teams stay informed during field operations.'],
+  ['Do I need technical experience to operate Arvia?','Not necessarily. Arvia is designed to make agricultural drone operations and field intelligence more accessible through a centralised platform.']]};
+let cat='Core technology';
+function renderFaq(){
+  $('chips').innerHTML=Object.keys(FAQ).map(k=>`<button class="chip" role="tab" aria-selected="${k===cat}">${k}</button>`).join('');
+  $('qas').innerHTML=FAQ[cat].map(([q,a],i)=>`<div class="qa"${i===0?' open':''}><button aria-expanded="${i===0}"><span>${q}</span><img src="assets/plus.svg" alt=""></button><div class="a"><div><p>${a}</p></div></div></div>`).join('');
+}
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;cat=b.textContent;renderFaq()});
+$('qas').addEventListener('click',e=>{const b=e.target.closest('.qa>button');if(!b)return;const q=b.parentElement,o=!q.hasAttribute('open');q.toggleAttribute('open',o);b.setAttribute('aria-expanded',o)});
+renderFaq();
+
+// ---------- frame loop
+let raf=0;const frameAll=()=>{raf=0;heroFrame();featFrame();precFrame()};
+const req=()=>{if(!raf)raf=requestAnimationFrame(frameAll)};
+addEventListener('scroll',req,{passive:true});addEventListener('resize',req);still.addEventListener('change',req);
+frameAll();
+}
+
+(()=>{const tr=document.querySelector('.qtrack');if(!tr)return;const cs=[...tr.children],cnt=document.getElementById('qCount'),pv=document.getElementById('qPrev'),nx=document.getElementById('qNext');let cur=0;
+const go=i=>{i=Math.max(0,Math.min(cs.length-1,i));tr.scrollTo({left:cs[i].offsetLeft-(tr.clientWidth-cs[i].offsetWidth)/2,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
+const upd=()=>{const c=tr.scrollLeft+tr.clientWidth/2;let b=0,d=1e9;cs.forEach((el,i)=>{const m=Math.abs(el.offsetLeft+el.offsetWidth/2-c);if(m<d){d=m;b=i}});cur=b;cs.forEach((el,i)=>el.classList.toggle('on',i===b));cnt.textContent=(b+1)+' / '+cs.length;pv.disabled=b===0;nx.disabled=b===cs.length-1};
+tr.addEventListener('scroll',()=>requestAnimationFrame(upd),{passive:true});upd();
+pv.onclick=()=>go(cur-1);nx.onclick=()=>go(cur+1);
+cs.forEach((el,i)=>el.addEventListener('click',()=>{if(i!==cur&&!moved)go(i)}));
+tr.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();go(cur+1)}if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1)}});
+let sx=0,sl=0,down=false,moved=false;
+tr.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')return;down=true;moved=false;sx=e.clientX;sl=tr.scrollLeft});
+addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-sx;if(Math.abs(dx)>4){moved=true;tr.classList.add('drag')}tr.scrollLeft=sl-dx});
+addEventListener('pointerup',e=>{if(!down)return;down=false;tr.classList.remove('drag');if(moved){const dx=e.clientX-sx;const s0=cur;upd();go(cur===s0&&Math.abs(dx)>60?cur+(dx<0?1:-1):cur);setTimeout(()=>moved=false,0)}});
+})();
+</script>
+</body>
+</html>
