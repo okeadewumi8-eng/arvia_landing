@@ -142,7 +142,6 @@ html.nomotion .metric,.prec.flat .metric{opacity:1}
 .qnav button{width:44px;height:44px;display:grid;place-items:center;background:#1d1d20;border:1px solid rgba(255,255,255,.08);color:#fff;cursor:pointer;font:400 18px/1 Geist,sans-serif}
 .qnav button:hover:not(:disabled){color:var(--green)}
 .qnav button:disabled{opacity:.35;cursor:default}
-@media (max-width:900px){.prec .wrap{grid-template-columns:1fr}.metrics{margin-top:48px}.prec .art{min-height:340px}}
 @media (max-width:600px){.qnote{display:none}}
 @media (max-width:900px){.quote{--cw:calc(100vw - 64px);--gap:20px}.quote::before,.quote::after{display:none}.qcard{grid-template-columns:1fr;gap:28px;padding:22px}.qcard .qimg{order:-1}.qcard img{aspect-ratio:4/3}.qcard q{margin-top:28px}.qcard cite{margin-top:28px;font-size:16px}.qlogo{height:44px;font-size:18px}}
 
@@ -193,18 +192,49 @@ html.nomotion .metric,.prec.flat .metric{opacity:1}
 }
 @media (max-width:900px){
   .links{display:none}
-  .feat{height:auto}
-  .feat .stick{position:relative;height:auto;padding:80px 0}
-  .panel{display:flex;flex-direction:column;gap:20px;height:auto;overflow:visible}
-  .step{display:block;background:var(--card)}
-  .step .txt{opacity:1;transform:none;pointer-events:auto;padding:32px 24px 96px}
-  .step .pic{aspect-ratio:1;transform:none!important;filter:none!important}
-  .step .d span{opacity:1}
-  .prog{display:none}
+  html.nomotion .feat{height:auto}
+  html.nomotion .feat .stick{position:relative;height:auto;padding:80px 0}
+  html.nomotion .panel{display:flex;flex-direction:column;gap:20px;height:auto;overflow:visible}
+  html.nomotion .step{display:block;background:var(--card)}
+  html.nomotion .step .txt{opacity:1;transform:none;pointer-events:auto;padding:32px 24px 96px}
+  html.nomotion .step .pic{aspect-ratio:1;transform:none!important;filter:none!important}
+  html.nomotion .step .d span{opacity:1}
+  html.nomotion .prog{display:none}
+  /* phones and tablets keep the pinned feature story: text card on top, photos sliding up underneath */
+  .feat{height:calc(100vh + 2000px)}
+  .feat .stick{height:100vh;height:100svh;padding:92px 0 16px;gap:18px;justify-content:flex-start}
+  .feat-h{gap:10px;width:calc(100% - 32px)}
+  .feat-h h2{font-size:clamp(26px,7.4vw,40px)}
+  .panel{width:calc(100% - 32px);height:auto;flex:1;min-height:0;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);row-gap:10px}
+  .step .txt{grid-area:1/1;padding:22px 20px 58px;gap:12px}
+  .step h3{font-size:clamp(24px,6.6vw,34px)}
+  .step .d{font-size:15px;letter-spacing:.2px}
+  .step .pic{grid-area:2/1}
+  .prog{grid-area:1/1;margin:0 20px 20px;height:24px}
+  /* results keep the pinned drone tour: heading, drone, then the specs */
+  .prec-pin{height:100vh;height:100svh;min-height:0;padding:92px 0 14px;align-items:stretch}
+  .prec .wrap{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;height:100%}
+  .prec .wrap>div:first-child{display:contents}
+  .prec h2{font-size:clamp(28px,8vw,40px);order:0}
+  .prec .sub{display:none}
+  .prec .art{order:1;min-height:0}
+  .metrics{order:2;margin-top:0;gap:10px}
+  .metric .v{font-size:26px}
+  .metric .k{font-size:13px;padding-bottom:2px}
+  .ticks{height:16px;margin-top:8px}
+  .metric .md{font-size:13px;margin-top:6px}
+  .metric.on .md{max-height:40px}
+  html.nomotion .prec .wrap{display:grid;grid-template-rows:none;height:auto}
+  html.nomotion .prec .sub{display:block}
+  html.nomotion .prec .art{min-height:340px}
   .copy h1,.cta h2{font-size:40px;line-height:44px}
   .copy h1{white-space:normal;text-wrap:balance}
   .copy h1 br{display:none}
   .trust h2{font-size:38px}
+  .trust{padding:56px 0 60px}
+  .marquee{margin-top:32px;-webkit-mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+  .track{animation-duration:26s}
+  .track img{width:825px;height:60px;margin-right:40px}
 }
 @media (max-width:600px){.cols{grid-template-columns:1fr;align-items:start;row-gap:44px}.fbrand p{margin-top:32px}.legal{margin-top:140px}.faq h2{font-size:40px}.chip{height:42px}}
 html.nomotion .hero{height:auto}
@@ -344,8 +374,8 @@ const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t)};
 const lerp=(a,b,t)=>a+(b-a)*t;
 const still=matchMedia('(prefers-reduced-motion: reduce)');
-const narrow=()=>innerWidth<600||still.matches;
-const stacked=()=>innerWidth<=900||still.matches;
+const narrow=()=>still.matches;
+const stacked=()=>still.matches;
 
 // ---------- hero: zoom into the monitor until its screen is the dashboard
 const vig=document.querySelector('.vignette'),hero=$('hero'),scene=$('scene'),dash=$('dash'),frame=$('dashFrame'),copy=$('copy'),white=$('whiteout'),hint=$('hint');
