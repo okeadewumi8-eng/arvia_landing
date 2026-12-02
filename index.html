@@ -84,6 +84,7 @@ h1,h2,h3{font-family:Metrophobic,Geist,system-ui,sans-serif;letter-spacing:-2px!
 .step .d span.on{opacity:1}
 .more{margin-top:auto;align-self:flex-start;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 17px;background:#1d1d20;border:1px solid rgba(255,255,255,.05);color:var(--green);font:500 14px/20px Geist,sans-serif}
 .more img{width:16px;height:16px}
+.mfoot{display:none}
 .step .pic{grid-area:1/2;position:relative;overflow:hidden;background:#5a5a5a;will-change:transform,filter;transform-origin:50% 40%}
 .step .pic>img:not(.shot){width:100%;height:100%;object-fit:cover}
 .pic .shot{position:absolute;left:8.7%;top:-28.3%;width:171.7%;max-width:none;height:auto;box-shadow:0 20px 50px rgba(0,0,0,.45)}
@@ -209,8 +210,14 @@ html.nomotion .metric,.prec.flat .metric{opacity:1}
   .step .txt{grid-area:1/1;padding:22px 20px 58px;gap:12px}
   .step h3{font-size:clamp(24px,6.6vw,34px)}
   .step .d{font-size:15px;letter-spacing:.2px}
+  .panel{grid-template-rows:auto minmax(0,1fr) auto}
+  .step .txt{padding-bottom:24px}
+  .step .txt .more{display:none}
   .step .pic{grid-area:2/1}
-  .prog{grid-area:1/1;margin:0 20px 20px;height:24px}
+  .mfoot{display:flex;grid-area:3/1;position:relative;z-index:20;background:var(--dark);padding-top:12px}
+  .prog{grid-area:3/1;align-self:end;margin:0 0 8px 146px;height:24px;z-index:21}
+  html.nomotion .mfoot{display:none}
+  html.nomotion .step .txt .more{display:inline-flex}
   /* results keep the pinned drone tour: heading, drone, then the specs */
   .prec-pin{height:100vh;height:100svh;min-height:0;padding:92px 0 14px;align-items:stretch}
   .prec .wrap{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;height:100%}
@@ -295,6 +302,7 @@ html.nomotion .dash,html.nomotion .whiteout,html.nomotion .hint{display:none}
       <article class="step"><div class="txt"><h3>Plan and control every mission</h3><p class="d">Create flight paths, configure spraying operations and manage drone activity remotely. From deployment to return, keep every mission on track.</p><a class="more" href="#product">Learn more <img src="assets/arrow-green.svg" alt=""></a></div><div class="pic"><img src="assets/card-mission.webp" alt="" loading="lazy"><img class="shot" src="assets/dashboard-shot.webp" alt="Arvia mission dashboard" loading="lazy"></div></article>
       <article class="step"><div class="txt"><h3>Understand the health of your crops</h3><p class="d">Turn aerial imagery into actionable field insights. Identify crop stress, monitor vegetation health and understand field conditions through intelligent mapping and analysis.</p><a class="more" href="#results">Learn more <img src="assets/arrow-green.svg" alt=""></a></div><div class="pic"><img src="assets/card-health.webp" alt="Aerial field with an NDVI heatmap overlay" loading="lazy"></div></article>
       <div class="prog" aria-hidden="true"><i><b id="progFill"></b></i></div>
+      <div class="mfoot"><a class="more" id="mMore" href="#product">Learn more <img src="assets/arrow-green.svg" alt=""></a></div>
     </div>
   </div>
 </section>
@@ -438,6 +446,7 @@ function featFrame(){
     else{const c=clamp(-d);el.style.transform=`scale(${1-.06*c})`;el.style.filter=`brightness(${1-.45*c})`}
     el.style.zIndex=i+1});
   const active=Math.min(3,Math.round(pos));
+  const mm=$('mMore');if(mm)mm.setAttribute('href',stepsEl[active].querySelector('.more').getAttribute('href'));
   stepsEl.forEach((el,i)=>{el.classList.toggle('on',i===active);el.classList.toggle('past',i<active)});
   $('progFill').style.width=(clamp(p*1.1-.05)*100)+'%';
   words.forEach((ws,i)=>{const r=i===active?clamp((pos-i+.5)/.45):i<active?1:0;const n=Math.round(r*ws.length);ws.forEach((w,j)=>w.classList.toggle('on',j<n))});
