@@ -104,15 +104,16 @@ h1,h2,h3{font-family:Metrophobic,Geist,system-ui,sans-serif;letter-spacing:-2px!
 .metrics{margin-top:clamp(32px,6vh,64px);display:flex;flex-direction:column;gap:clamp(16px,2.6vh,26px)}
 .metric{opacity:.32;transition:opacity .45s}
 .metric.on,.metric.past{opacity:1}
-.metric .md{margin-top:12px;font-size:15px;line-height:1.45;color:rgba(36,55,63,.7);max-width:440px;max-height:0;opacity:0;overflow:hidden;transition:max-height .45s,opacity .35s,margin .45s}
-.metric.on .md{max-height:60px;opacity:1}
-.metric:not(.on) .md{margin-top:0}
-html.nomotion .metric .md,.prec.flat .metric .md{max-height:none;opacity:1;margin-top:12px}
+.metric .md{display:none;margin-top:12px;font-size:15px;line-height:1.45;color:rgba(36,55,63,.7);max-width:440px}
+.mdesc{margin-top:18px;min-height:2.9em;font-size:15px;line-height:1.45;color:rgba(36,55,63,.7);max-width:440px;transition:opacity .3s}
+.mdesc.swap{opacity:0}
+html.nomotion .metric .md,.prec.flat .metric .md{display:block}
+html.nomotion .mdesc,.prec.flat .mdesc{display:none}
 .metric .row{display:flex;justify-content:space-between;align-items:flex-end;gap:24px}
 .metric .v{font-size:clamp(34px,3.4vw,46px);line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums}
 .metric .k{font-size:15px;line-height:1.3;letter-spacing:.3px;color:rgba(36,55,63,.65);text-align:right;padding-bottom:4px}
 .ticks{position:relative;height:28px;margin-top:14px;background:repeating-linear-gradient(90deg,#b8b8b8 0 1.5px,transparent 1.5px 4px)}
-.ticks i{position:absolute;inset:0 auto 0 0;width:0;background:repeating-linear-gradient(90deg,var(--ink) 0 1.5px,transparent 1.5px 4px)}
+.ticks i{position:absolute;inset:0;clip-path:inset(0 100% 0 0);background:repeating-linear-gradient(90deg,var(--ink) 0 1.5px,transparent 1.5px 4px)}
 .prec .art{position:relative;background:rgba(227,227,227,.2);min-height:min(657px,100vh - 140px)}
 .drone3d{position:absolute;inset:0}
 .drone3d canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
@@ -221,7 +222,7 @@ html.nomotion .metric,.prec.flat .metric{opacity:1}
   html.nomotion .step .txt .more{display:inline-flex}
   /* results keep the pinned drone tour: heading, drone, then the specs */
   .prec-pin{height:100vh;height:100svh;min-height:0;padding:92px 0 14px;align-items:stretch}
-  .prec .wrap{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;height:100%}
+  .prec .wrap{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto auto;gap:12px;height:100%}
   .prec .wrap>div:first-child{display:contents}
   .prec h2{font-size:clamp(28px,8vw,40px);order:0}
   .prec .sub{display:none}
@@ -231,7 +232,7 @@ html.nomotion .metric,.prec.flat .metric{opacity:1}
   .metric .k{font-size:13px;padding-bottom:2px}
   .ticks{height:16px;margin-top:8px}
   .metric .md{font-size:13px;margin-top:6px}
-  .metric.on .md{max-height:40px}
+  .mdesc{order:3;margin-top:-4px;font-size:13px}
   html.nomotion .prec .wrap{display:grid;grid-template-rows:none;height:auto}
   html.nomotion .prec .sub{display:block}
   html.nomotion .prec .art{min-height:340px}
@@ -319,6 +320,7 @@ html.nomotion .dash,html.nomotion .whiteout,html.nomotion .hint{display:none}
           <div class="metric"><div class="row"><span class="v" data-n="28" data-d="0" data-u=" min">28 min</span><span class="k">Battery life</span></div><div class="ticks"><i data-p="70"></i></div><p class="md">A hot-swappable smart battery. Swap it in under a minute and keep flying.</p></div>
           <div class="metric"><div class="row"><span class="v" data-n="30" data-d="0" data-u=" L">30 L</span><span class="k">Spray tank</span></div><div class="ticks"><i data-p="75"></i></div><p class="md">Four pressure nozzles lay down an even 7 m swath on every pass.</p></div>
           <div class="metric"><div class="row"><span class="v" data-n="21" data-d="0" data-u=" ha/hr">21 ha/hr</span><span class="k">Field coverage</span></div><div class="ticks"><i data-p="85"></i></div><p class="md">Flies an autonomous route over up to 21 hectares an hour.</p></div>
+        <p class="mdesc" id="mdesc" aria-live="polite"></p>
         </div>
       </div>
       <div class="art"><div class="drone3d" id="precDrone" role="img" aria-label="Arvia spraying drone, the view moving to each feature in turn"><img src="assets/hexacopter.webp" alt="" id="precFallback"></div></div>
@@ -438,8 +440,9 @@ const feat=$('features'),panel=$('panel'),stepsEl=[...panel.querySelectorAll('.s
 const words=stepsEl.map(x=>{const d=x.querySelector('.d');const ws=d.textContent.trim().split(/\s+/);d.innerHTML=ws.map(w=>`<span>${w}</span>`).join(' ');return [...d.children]});
 function featFrame(){
   if(stacked()){pics.forEach(p=>{p.style.transform='';p.style.filter=''});return}
-  const range=feat.offsetHeight-innerHeight;
-  const p=clamp(-feat.getBoundingClientRect().top/range);
+  const range=feat.offsetHeight-innerHeight,fr=feat.getBoundingClientRect();
+  if(fr.bottom<-200||fr.top>innerHeight+200)return; // off screen: leave the photos alone
+  const p=clamp(-fr.top/range);
   const pos=clamp(p*1.1-.05)*3; // 0..3, the photo strip moves continuously with the scroll
   // each new photo slides up over the one before it; the covered photo stays put, easing back and dimming slightly
   pics.forEach((el,i)=>{const d=i-pos;
@@ -456,16 +459,19 @@ function featFrame(){
 // ---------- precision results: pinned; each result takes its turn as you scroll and the drone turns with it
 const prec=$('results'),rows=[...document.querySelectorAll('#metrics .metric')];
 const fmt=(el,k)=>{const n=+el.dataset.n,d=+el.dataset.d;el.textContent=(n*k).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})+el.dataset.u};
-const precState={pos:0};
+const precState={pos:0},mdesc=$('mdesc');let descT=0;
+function setDesc(t){if(mdesc.textContent===t)return;if(!mdesc.textContent){mdesc.textContent=t;return}mdesc.classList.add('swap');clearTimeout(descT);descT=setTimeout(()=>{mdesc.textContent=t;mdesc.classList.remove('swap')},180)}
 function precFrame(){
   const flat=stacked();prec.classList.toggle('flat',flat);
-  if(flat){rows.forEach(r=>{r.classList.add('past');r.querySelector('.ticks i').style.width=r.querySelector('.ticks i').dataset.p+'%';fmt(r.querySelector('.v'),1)});precState.pos=3;return}
+  if(flat){rows.forEach(r=>{r.classList.add('past');r.querySelector('.ticks i').style.clipPath='inset(0 '+(100-r.querySelector('.ticks i').dataset.p)+'% 0 0)';fmt(r.querySelector('.v'),1)});precState.pos=3;return}
   const rc=prec.getBoundingClientRect(),run=prec.offsetHeight-innerHeight;
+  if(rc.bottom<-200||rc.top>innerHeight+200)return; // off screen: leave the DOM alone
   const p=clamp(-rc.top/run),pos=clamp(p*1.06+.06)*3.999;precState.pos=pos;
   const act=Math.floor(pos),local=pos-act;
   rows.forEach((r,i)=>{const k=i<act?1:i>act?0:ease(clamp(local/.4));
-    r.classList.toggle('on',i===act);r.classList.toggle('past',i<act);
-    fmt(r.querySelector('.v'),k);const t=r.querySelector('.ticks i');t.style.transition='none';t.style.width=(t.dataset.p*k)+'%'});
+    if(r._act!==act){r.classList.toggle('on',i===act);r.classList.toggle('past',i<act);r._act=act;if(i===act)setDesc(r.querySelector('.md').textContent)}
+    const kk=Math.round(k*1000)/1000;if(r._k===kk)return;r._k=kk;
+    fmt(r.querySelector('.v'),kk);const t=r.querySelector('.ticks i');t.style.transition='none';t.style.clipPath='inset(0 '+(100-t.dataset.p*kk).toFixed(2)+'% 0 0)'});
 }
 // 3D drone for the results section (same model as the dashboard)
 (function(){
@@ -473,7 +479,7 @@ function precFrame(){
   const go=()=>{
   if(!window.THREE||!THREE.GLTFLoader)return;
   let renderer;try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true})}catch(e){return}
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.outputEncoding=THREE.sRGBEncoding;
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,innerWidth<900?1.5:2));renderer.outputEncoding=THREE.sRGBEncoding;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;
   box.appendChild(renderer.domElement);
   const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(22,1,.1,50);
@@ -490,10 +496,12 @@ function precFrame(){
     const k=1.3/Math.max(sz.x,sz.z);m.scale.setScalar(k);m.position.sub(c.multiplyScalar(k));rig.add(m);
     m.traverse(o=>{if(/^spin\d$/.test(o.name))spins.push(o);if(o.isMesh)o.material.side=THREE.DoubleSide});
     ready=true;box.classList.add('ready');size();
+    // upload textures and compile shaders now, while the visitor is still higher up the page, so entering the section doesn't stall
+    const warm=()=>{try{renderer.compile(scene,cam);renderer.render(scene,cam)}catch(e){}};(window.requestIdleCallback||setTimeout)(warm,{timeout:1500});
   },undefined,()=>renderer.domElement.remove());
   function size(){const w=box.clientWidth,h=box.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
   new ResizeObserver(size).observe(box);
-  let vis=false;new IntersectionObserver(e=>vis=e[0].isIntersecting).observe(box);
+  let vis=false;new IntersectionObserver(e=>vis=e[0].isIntersecting,{rootMargin:'400px 0px'}).observe(box);
   const cT=S[0].t.clone(),cO=S[0].o.clone();let cY=S[0].yaw;const t0=performance.now(),tw=new THREE.Vector3(),tT=new THREE.Vector3(),tO=new THREE.Vector3();
   (function loop(now){
     requestAnimationFrame(loop);
