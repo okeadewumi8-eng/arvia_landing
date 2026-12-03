@@ -491,25 +491,20 @@ function precFrame(){
   // camera shots per spec: look at a part of the drone (rig space) from an offset (world space); last shot is the whole drone
   const V=(x,y,z)=>new THREE.Vector3(x,y,z);
   const S=[{t:V(.457,.191,.335),o:V(.5,.32,.9),yaw:.45},{t:V(0,.18,0),o:V(.2,1.55,1.15),yaw:.9},{t:V(0,-.08,.12),o:V(.38,.04,1.2),yaw:.25},{t:V(0,0,0),o:V(0,.55,4.2),yaw:.6}];
-  // Arvia brand marks printed on the drone: logo + wordmark on the tank front, the mark on the top cover, wordmark on both tank sides
+  // Arvia mark printed on the drone's top cover, over the model's original badge
   function addBrand(rig){
     const ink='#1c2a30';
     const load=u=>fetch(u).then(r=>r.text()).then(t=>new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;
       im.src=URL.createObjectURL(new Blob([t.replace(/#FBF8EF/gi,ink)],{type:'image/svg+xml'}))}));
-    Promise.all([load('assets/logo-mark.svg'),load('assets/logo-word.svg')]).then(([mk,wd])=>{
+    load('assets/logo-mark.svg').then(mk=>{
       const tex=(draw,w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
         const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t};
-      const lockup=tex((g,w,h)=>{const s=h*.8,y=(h-s)/2;g.drawImage(mk,0,y,s,s);const ww=s*1.05*82.5/28.57*.62,wh=ww*28.57/82.5;g.drawImage(wd,s*1.22,(h-wh)/2,ww,wh)},1024,256);
       const patch=tex((g,w,h)=>{g.save();g.filter='blur(26px)';g.fillStyle='#f1f2f2';g.fillRect(w*.12,h*.12,w*.76,h*.76);g.restore();const m=w*.21;g.drawImage(mk,m,m,w-2*m,h-2*m)},512,512);
-      const word=tex((g,w,h)=>g.drawImage(wd,0,0,w,h),1024,355);
       const decal=(map,wd,ht,pos,normal,spin)=>{
         const mat=new THREE.MeshStandardMaterial({map,transparent:true,roughness:.55,metalness:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
         const m=new THREE.Mesh(new THREE.PlaneGeometry(wd,ht),mat);const n=new THREE.Vector3(...normal).normalize();
         m.position.set(...pos).addScaledVector(n,.0025);if(Math.abs(n.y)>.9)m.up.set(0,0,-1);m.lookAt(m.position.clone().add(n));if(spin)m.rotateZ(spin);m.renderOrder=2;rig.add(m)};
-      decal(lockup,.19,.0475,[0,-.035,.236],[0,-.12,1]);          // tank front
       decal(patch,.08,.08,[-.03,.1781,.25],[0,.954,.3],0);      // top cover: Arvia mark printed over the model's original badge
-      decal(word,.105,.0363,[.1265,-.075,.01],[1,-.12,0]);         // right side
-      decal(word,.105,.0363,[-.1265,-.075,.01],[-1,-.12,0]);       // left side
       renderer.compile(scene,cam);
     }).catch(()=>{});
   }
